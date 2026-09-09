@@ -24,6 +24,16 @@ type Config struct {
 	WorkerConcurrency int
 	LogLevel          string
 	Ingestion         IngestionConfig
+	Enrichment        EnrichmentConfig
+}
+
+// EnrichmentConfig contains the opt-in visual-provider settings used by the worker.
+type EnrichmentConfig struct {
+	Enabled         bool
+	QwenBaseURL     string
+	QwenAPIKey      string
+	QwenVisionModel string
+	QwenTimeout     time.Duration
 }
 
 // IngestionConfig contains the object-storage settings used only by the worker.
@@ -61,6 +71,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	enrichment, err := loadEnrichment()
+	if err != nil {
+		return Config{}, err
+	}
 
 	return Config{
 		HTTPAddr:          valueOrDefault("HTTP_ADDR", defaultHTTPAddr),
@@ -69,7 +83,30 @@ func Load() (Config, error) {
 		WorkerConcurrency: workerConcurrency,
 		LogLevel:          logLevel,
 		Ingestion:         ingestion,
+		Enrichment:        enrichment,
 	}, nil
+}
+
+func loadEnrichment() (EnrichmentConfig, error) {
+	enabled, err := strconv.ParseBool(valueOrDefault("ENRICHMENT_ENABLED", "false"))
+	if err != nil {
+		return EnrichmentConfig{}, fmt.Errorf("config: ENRICHMENT_ENABLED must be true or false")
+	}
+	timeout, err := duration("QWEN_TIMEOUT", 30*time.Second)
+	if err != nil {
+		return EnrichmentConfig{}, err
+	}
+	config := EnrichmentConfig{
+		Enabled:         enabled,
+		QwenBaseURL:     strings.TrimSpace(os.Getenv("QWEN_BASE_URL")),
+		QwenAPIKey:      strings.TrimSpace(os.Getenv("QWEN_API_KEY")),
+		QwenVisionModel: strings.TrimSpace(os.Getenv("QWEN_VISION_MODEL")),
+		QwenTimeout:     timeout,
+	}
+	if config.Enabled && (config.QwenBaseURL == "" || config.QwenAPIKey == "" || config.QwenVisionModel == "") {
+		return EnrichmentConfig{}, fmt.Errorf("config: QWEN_BASE_URL, QWEN_API_KEY, and QWEN_VISION_MODEL are required when ENRICHMENT_ENABLED is true")
+	}
+	return config, nil
 }
 
 func loadIngestion() (IngestionConfig, error) {

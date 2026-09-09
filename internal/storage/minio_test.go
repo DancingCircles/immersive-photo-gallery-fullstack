@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"testing"
@@ -59,5 +60,18 @@ func TestMinIOPutImmutable(t *testing.T) {
 	_, err = store.PutImmutable(ctx, key, bytes.NewReader(body), int64(len(body)), "text/plain")
 	if !errors.Is(err, ErrImmutableObjectExists) {
 		t.Fatalf("second immutable write error = %v, want ErrImmutableObjectExists", err)
+	}
+
+	opened, openedObject, err := store.Open(ctx, key)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer opened.Close()
+	got, err := io.ReadAll(opened)
+	if err != nil {
+		t.Fatalf("read opened object: %v", err)
+	}
+	if !bytes.Equal(got, body) || openedObject.ContentType != "text/plain" || openedObject.Size != int64(len(body)) {
+		t.Fatalf("opened object = %q, %+v", got, openedObject)
 	}
 }

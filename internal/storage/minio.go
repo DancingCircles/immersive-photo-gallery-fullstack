@@ -46,3 +46,16 @@ func (s *MinIO) Delete(ctx context.Context, key string) error {
 	}
 	return nil
 }
+
+// Open returns a read-only immutable object body and its metadata.
+func (s *MinIO) Open(ctx context.Context, key string) (io.ReadCloser, Object, error) {
+	info, err := s.client.StatObject(ctx, s.bucket, key, minio.StatObjectOptions{})
+	if err != nil {
+		return nil, Object{}, fmt.Errorf("storage: stat object: %w", err)
+	}
+	body, err := s.client.GetObject(ctx, s.bucket, key, minio.GetObjectOptions{})
+	if err != nil {
+		return nil, Object{}, fmt.Errorf("storage: get object: %w", err)
+	}
+	return body, Object{Key: key, ETag: info.ETag, ContentType: info.ContentType, Size: info.Size}, nil
+}
