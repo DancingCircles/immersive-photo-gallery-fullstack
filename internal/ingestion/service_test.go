@@ -1,0 +1,348 @@
+package ingestion
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestLicenseRejectionIsTerminalWithoutDownloadOrObjectKeys(t *testing.T) {
+	repository := &recordingRepository{}
+	downloader := &recordingDownloader{t: t}
+	service := newTestService(t, downloader, &recordingInspector{}, &recordingDeduplicator{}, &recordingStore{}, repository, nil)
+	job := claimedJob()
+	job.Source.LicenseName = "all rights reserved"
+
+	err := service.Process(context.Background(), job)
+
+	if !errors.Is(err, ErrLicenseRejected) {
+		t.Fatalf("Process() error = %v, want ErrLicenseRejected", err)
+	}
+	if downloader.called {
+		t.Fatal("downloader called for rejected license")
+	}
+	if repository.rejection == nil {
+		t.Fatal("repository did not receive terminal rejection")
+	}
+	if repository.rejection.ReasonCode != RejectionLicense {
+		t.Errorf("ReasonCode = %q, want %q", repository.rejection.ReasonCode, RejectionLicense)
+	}
+	// Rejection deliberately has no field capable of persisting a media object key.
+	if repository.rejection.SourceID != job.Source.ID || repository.rejection.JobID != job.ID {
+		t.Errorf("rejection identity = %+v, want job/source identity", *repository.rejection)
+	}
+	for index := 0; index < reflect.TypeFor[Rejection]().NumField(); index++ {
+		field := strings.ToLower(reflect.TypeFor[Rejection]().Field(index).Name)
+		if strings.Contains(field, "object") || strings.Contains(field, "path") {
+			t.Errorf("Rejection contains binary persistence field %q", field)
+		}
+	}
+}
+
+func TestRetryableFailureQueuesTwiceThenFails(t *testing.T) {
+	for attempt, wantState := range map[int]JobState{1: Queued, 2: Queued, 3: Failed} {
+		t.Run(string(wantState)+"-attempt", func(t *testing.T) {
+			repository := &recordingRepository{}
+			downloader := &recordingDownloader{t: t, err: &HTTPError{StatusCode: 503}}
+			service := newTestService(t, downloader, &recordingInspector{}, &recordingDeduplicator{}, &recordingStore{}, repository, nil)
+			job := claimedJob()
+			job.AttemptCount = attempt
+
+			err := service.Process(context.Background(), job)
+
+			if err == nil {
+				t.Fatal("Process() error = nil, want downloader error")
+			}
+			if repository.retry == nil {
+				t.Fatal("repository did not receive retry/failure state")
+			}
+			if repository.retry.State != wantState {
+				t.Errorf("retry state = %q, want %q", repository.retry.State, wantState)
+			}
+			if repository.rejection != nil {
+				t.Fatal("transient failure was recorded as content rejection")
+			}
+		})
+	}
+}
+
+func TestProcessDefersTemporaryCleanupBeforeDownloaderCall(t *testing.T) {
+	base := t.TempDir()
+	repository := &recordingRepository{}
+	downloader := &recordingDownloader{t: t}
+	inspector := &recordingInspector{media: InspectedMedia{SHA256: "sha", PerceptualHash: "phash", Width: 1200, Height: 800, ByteSize: 12}}
+	service := newTestServiceWithTempDir(t, base, downloader, inspector, &recordingDeduplicator{}, &recordingStore{}, repository, nil)
+
+	if err := service.Process(context.Background(), claimedJob()); err != nil {
+		t.Fatalf("Process() error = %v", err)
+	}
+
+	if downloader.destinationDir == "" {
+		t.Fatal("downloader did not receive a temporary directory")
+	}
+	if _, err := os.Stat(downloader.destinationDir); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("temporary directory after Process() stat error = %v, want not exist", err)
+	}
+	if repository.completed == nil {
+		t.Fatal("repository did not receive completed result")
+	}
+}
+
+func TestProcessCleansTemporaryDirectoryAfterDownloaderFailure(t *testing.T) {
+	repository := &recordingRepository{}
+	downloader := &recordingDownloader{t: t, err: &HTTPError{StatusCode: 503}}
+	service := newTestService(t, downloader, &recordingInspector{}, &recordingDeduplicator{}, &recordingStore{}, repository, nil)
+
+	_ = service.Process(context.Background(), claimedJob())
+
+	if _, err := os.Stat(downloader.destinationDir); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("temporary directory after failed Process() stat error = %v, want not exist", err)
+	}
+}
+
+func TestProcessRejectsDuplicateBeforeStore(t *testing.T) {
+	repository := &recordingRepository{}
+	store := &recordingStore{}
+	service := newTestService(t, &recordingDownloader{t: t}, &recordingInspector{media: InspectedMedia{SHA256: "duplicate"}}, &recordingDeduplicator{err: ErrExactDuplicate}, store, repository, nil)
+
+	err := service.Process(context.Background(), claimedJob())
+
+	if !errors.Is(err, ErrExactDuplicate) {
+		t.Fatalf("Process() error = %v, want ErrExactDuplicate", err)
+	}
+	if store.called {
+		t.Fatal("store called for an exact duplicate")
+	}
+	if repository.rejection == nil || repository.rejection.ReasonCode != RejectionExactDuplicate {
+		t.Fatalf("rejection = %+v, want exact duplicate rejection", repository.rejection)
+	}
+}
+
+func TestProcessRejectsInvalidJobTransition(t *testing.T) {
+	service := newTestService(t, &recordingDownloader{t: t}, &recordingInspector{}, &recordingDeduplicator{}, &recordingStore{}, &recordingRepository{}, nil)
+	job := claimedJob()
+	job.State = Completed
+
+	err := service.Process(context.Background(), job)
+
+	if !errors.Is(err, ErrInvalidTransition) {
+		t.Fatalf("Process() error = %v, want ErrInvalidTransition", err)
+	}
+}
+
+func TestProcessRejectsAttemptZeroBeforeExternalCalls(t *testing.T) {
+	repository := &recordingRepository{}
+	downloader := &recordingDownloader{t: t}
+	service := newTestService(t, downloader, &recordingInspector{}, &recordingDeduplicator{}, &recordingStore{}, repository, nil)
+	job := claimedJob()
+	job.AttemptCount = 0
+
+	err := service.Process(context.Background(), job)
+
+	if !errors.Is(err, ErrInvalidAttempt) {
+		t.Fatalf("Process() error = %v, want ErrInvalidAttempt", err)
+	}
+	if downloader.called || repository.completed != nil || repository.rejection != nil || repository.retry != nil {
+		t.Fatal("invalid claimed attempt crossed an external boundary")
+	}
+}
+
+func TestProcessSurfacesCleanupErrorOnSuccess(t *testing.T) {
+	cleanupErr := errors.New("cleanup denied")
+	workspace := &recordingWorkspace{removeErr: cleanupErr}
+	t.Cleanup(workspace.forceCleanup)
+	repository := &recordingRepository{}
+	store := &recordingStore{result: StoreResult{Media: ProcessedMedia{Objects: []MediaObject{{ObjectKey: "original/key"}}}}}
+	service := newTestService(t, &recordingDownloader{t: t}, &recordingInspector{}, &recordingDeduplicator{}, store, repository, workspace)
+
+	err := service.Process(context.Background(), claimedJob())
+
+	if !errors.Is(err, cleanupErr) {
+		t.Fatalf("Process() error = %v, want cleanup error", err)
+	}
+	if repository.completed == nil {
+		t.Fatal("successful processing was not completed before cleanup result")
+	}
+}
+
+func TestProcessDoesNotPersistRejectionWhenCleanupFails(t *testing.T) {
+	cleanupErr := errors.New("cleanup denied")
+	workspace := &recordingWorkspace{removeErr: cleanupErr}
+	t.Cleanup(workspace.forceCleanup)
+	repository := &recordingRepository{}
+	service := newTestService(t, &recordingDownloader{t: t}, &recordingInspector{err: ErrInvalidMedia}, &recordingDeduplicator{}, &recordingStore{}, repository, workspace)
+
+	err := service.Process(context.Background(), claimedJob())
+
+	if !errors.Is(err, ErrInvalidMedia) || !errors.Is(err, cleanupErr) {
+		t.Fatalf("Process() error = %v, want joined media and cleanup errors", err)
+	}
+	if repository.rejection != nil {
+		t.Fatal("terminal rejection persisted while downloaded binary cleanup failed")
+	}
+}
+
+func TestProcessStoreFailureCarriesCreatedObjectSnapshot(t *testing.T) {
+	created := []MediaObject{{ObjectKey: "original/work/sha.jpg"}}
+	storeErr := errors.New("second upload failed")
+	store := &recordingStore{result: StoreResult{CreatedObjects: created}, err: storeErr}
+	service := newTestService(t, &recordingDownloader{t: t}, &recordingInspector{}, &recordingDeduplicator{}, store, &recordingRepository{}, nil)
+
+	err := service.Process(context.Background(), claimedJob())
+
+	var failure *StoreFailure
+	if !errors.As(err, &failure) || !errors.Is(err, storeErr) {
+		t.Fatalf("Process() error = %v, want StoreFailure wrapping store error", err)
+	}
+	created[0].ObjectKey = "mutated"
+	objects := failure.CreatedObjects()
+	if len(objects) != 1 || objects[0].ObjectKey != "original/work/sha.jpg" {
+		t.Fatalf("StoreFailure.CreatedObjects() = %+v, want immutable partial result", objects)
+	}
+	objects[0].ObjectKey = "caller-mutated"
+	if failure.CreatedObjects()[0].ObjectKey != "original/work/sha.jpg" {
+		t.Fatal("StoreFailure exposes a mutable created-object alias")
+	}
+}
+
+func TestProcessCompletionIsPersistableImmutableSnapshot(t *testing.T) {
+	objects := []MediaObject{{ObjectKey: "original/work/sha.jpg"}}
+	store := &recordingStore{result: StoreResult{Media: ProcessedMedia{Objects: objects}, CreatedObjects: objects}}
+	repository := &recordingRepository{}
+	service := newTestService(t, &recordingDownloader{t: t}, &recordingInspector{}, &recordingDeduplicator{}, store, repository, nil)
+
+	if err := service.Process(context.Background(), claimedJob()); err != nil {
+		t.Fatalf("Process() error = %v", err)
+	}
+	objects[0].ObjectKey = "mutated-after-completion"
+	if got := repository.completed.Media.Objects[0].ObjectKey; got != "original/work/sha.jpg" {
+		t.Fatalf("completed object key = %q, want immutable snapshot", got)
+	}
+	for index := 0; index < reflect.TypeFor[ProcessedMedia]().NumField(); index++ {
+		field := strings.ToLower(reflect.TypeFor[ProcessedMedia]().Field(index).Name)
+		if strings.Contains(field, "temp") || strings.Contains(field, "path") {
+			t.Errorf("ProcessedMedia contains transient field %q", field)
+		}
+	}
+}
+
+func claimedJob() Job {
+	return Job{ID: "job-1", SourceID: "source-1", Source: validSource(), State: Claimed, AttemptCount: 1}
+}
+
+type recordingRepository struct {
+	rejection *Rejection
+	retry     *Job
+	completed *JobResult
+}
+
+func (r *recordingRepository) Claim(context.Context, string, time.Duration) (Job, error) {
+	return Job{}, ErrNoJob
+}
+
+func (r *recordingRepository) Complete(_ context.Context, result JobResult) error {
+	r.completed = &result
+	return nil
+}
+
+func (r *recordingRepository) Reject(_ context.Context, rejection Rejection) error {
+	r.rejection = &rejection
+	return nil
+}
+
+func (r *recordingRepository) Retry(_ context.Context, job Job, _ error) error {
+	r.retry = &job
+	return nil
+}
+
+type recordingDownloader struct {
+	t              *testing.T
+	err            error
+	called         bool
+	destinationDir string
+}
+
+func (d *recordingDownloader) Download(_ context.Context, _ SourceRecord, destinationDir string) (string, error) {
+	d.called = true
+	d.destinationDir = destinationDir
+	if _, err := os.Stat(destinationDir); err != nil {
+		d.t.Fatalf("temporary directory did not exist before downloader call: %v", err)
+	}
+	if d.err != nil {
+		return "", d.err
+	}
+	path := filepath.Join(destinationDir, "original.jpg")
+	if err := os.WriteFile(path, []byte("download"), 0o600); err != nil {
+		d.t.Fatalf("write fake download: %v", err)
+	}
+	return path, nil
+}
+
+type recordingInspector struct {
+	media InspectedMedia
+	err   error
+}
+
+func (i *recordingInspector) Inspect(_ context.Context, path string) (InspectedMedia, error) {
+	media := i.media
+	media.TempPath = path
+	return media, i.err
+}
+
+type recordingDeduplicator struct{ err error }
+
+func (d *recordingDeduplicator) Check(context.Context, InspectedMedia) error { return d.err }
+
+type recordingStore struct {
+	called bool
+	err    error
+	result StoreResult
+}
+
+func (s *recordingStore) Store(_ context.Context, _ InspectedMedia) (StoreResult, error) {
+	s.called = true
+	return s.result, s.err
+}
+
+type recordingWorkspace struct {
+	path      string
+	removeErr error
+}
+
+func (w *recordingWorkspace) CreateTemp(root, pattern string) (string, error) {
+	path, err := os.MkdirTemp(root, pattern)
+	w.path = path
+	return path, err
+}
+
+func (w *recordingWorkspace) RemoveAll(path string) error {
+	if w.removeErr != nil {
+		return w.removeErr
+	}
+	return os.RemoveAll(path)
+}
+
+func (w *recordingWorkspace) forceCleanup() {
+	if w.path != "" {
+		_ = os.RemoveAll(w.path)
+	}
+}
+
+func newTestService(t *testing.T, downloader Downloader, inspector Inspector, deduplicator Deduplicator, store Store, repository JobRepository, workspace WorkspaceManager) *Service {
+	t.Helper()
+	return newTestServiceWithTempDir(t, t.TempDir(), downloader, inspector, deduplicator, store, repository, workspace)
+}
+
+func newTestServiceWithTempDir(t *testing.T, tempDir string, downloader Downloader, inspector Inspector, deduplicator Deduplicator, store Store, repository JobRepository, workspace WorkspaceManager) *Service {
+	t.Helper()
+	service, err := NewService(ServiceConfig{TempDir: tempDir, RetryPolicy: mustRetryPolicy(t, 3), Workspace: workspace}, downloader, inspector, deduplicator, store, repository)
+	if err != nil {
+		t.Fatalf("NewService() error = %v", err)
+	}
+	return service
+}

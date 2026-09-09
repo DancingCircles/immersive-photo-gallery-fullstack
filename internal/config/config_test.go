@@ -1,6 +1,7 @@
 package config
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -50,5 +51,48 @@ func TestLoadAppliesDefaults(t *testing.T) {
 	}
 	if got.LogLevel != "info" {
 		t.Errorf("LogLevel = %q, want %q", got.LogLevel, "info")
+	}
+}
+
+func TestLoadIngestionRejectsBlankBucket(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://example")
+	t.Setenv("MINIO_ENDPOINT", "minio:9000")
+	t.Setenv("MINIO_BUCKET", "")
+
+	_, err := Load()
+
+	if err == nil || !strings.Contains(err.Error(), "MINIO_BUCKET is required") {
+		t.Fatalf("Load() error = %v, want missing bucket error", err)
+	}
+}
+
+func TestLoadIngestionDefaults(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://example")
+	t.Setenv("MINIO_ENDPOINT", "")
+	t.Setenv("MINIO_BUCKET", "")
+	t.Setenv("INGESTION_MAX_ATTEMPTS", "")
+	t.Setenv("INGESTION_TEMP_DIR", "")
+
+	got, err := Load()
+
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if got.Ingestion.MaxAttempts != 3 {
+		t.Errorf("MaxAttempts = %d, want 3", got.Ingestion.MaxAttempts)
+	}
+	if got.Ingestion.TempDir != os.TempDir() {
+		t.Errorf("TempDir = %q, want process temporary directory %q", got.Ingestion.TempDir, os.TempDir())
+	}
+}
+
+func TestLoadIngestionRejectsMoreThanTwoRetries(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://example")
+	t.Setenv("INGESTION_MAX_ATTEMPTS", "4")
+
+	_, err := Load()
+
+	if err == nil || !strings.Contains(err.Error(), "INGESTION_MAX_ATTEMPTS must be between 1 and 3") {
+		t.Fatalf("Load() error = %v, want maximum-attempt validation error", err)
 	}
 }

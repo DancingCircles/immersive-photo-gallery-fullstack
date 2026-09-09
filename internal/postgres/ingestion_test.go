@@ -1,0 +1,204 @@
+package postgres_test
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/DancingCircles/immersive-photo-gallery-api/internal/postgres"
+	"github.com/DancingCircles/immersive-photo-gallery-api/migrations"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+func TestIngestionMigrationSchema(t *testing.T) {
+	databaseURL := os.Getenv("TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("TEST_DATABASE_URL is not configured")
+	}
+
+	ctx := context.Background()
+	pool, err := postgres.Open(ctx, databaseURL)
+	if err != nil {
+		t.Fatalf("Open() error = %v", err)
+	}
+	t.Cleanup(pool.Close)
+	if err := postgres.Migrate(ctx, pool); err != nil {
+		t.Fatalf("Migrate() error = %v", err)
+	}
+
+	for _, table := range []string{"source_items", "ingestion_jobs", "rejection_records"} {
+		var exists bool
+		if err := pool.QueryRow(ctx, "SELECT to_regclass($1) IS NOT NULL", "public."+table).Scan(&exists); err != nil {
+			t.Fatalf("query table %q: %v", table, err)
+		}
+		if !exists {
+			t.Errorf("table %q does not exist", table)
+		}
+	}
+
+	assertUniqueIndex(t, ctx, pool, "source_items", "provider, external_id")
+	assertUniqueIndex(t, ctx, pool, "work_assets", "sha256")
+
+	var definition string
+	if err := pool.QueryRow(ctx, `
+		SELECT pg_get_indexdef(indexrelid)
+		FROM pg_index
+		WHERE indexrelid = 'ingestion_jobs_claimable_idx'::regclass`).Scan(&definition); err != nil {
+		t.Fatalf("query claimable-job index: %v", err)
+	}
+	if !strings.Contains(definition, "WHERE (state = 'queued'::text)") || !strings.Contains(definition, "next_attempt_at") {
+		t.Errorf("claimable-job index = %q, want partial queued index ordered by next_attempt_at", definition)
+	}
+
+	var rejectionStateConstraint bool
+	if err := pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM pg_constraint
+			WHERE conrelid = 'rejection_records'::regclass
+			  AND contype = 'c'
+			  AND pg_get_constraintdef(oid) LIKE '%state%'
+		)`).Scan(&rejectionStateConstraint); err != nil {
+		t.Fatalf("query rejection state constraint: %v", err)
+	}
+	if !rejectionStateConstraint {
+		t.Error("rejection_records must constrain rejection state")
+	}
+
+	var rejectionSourceForeignKey bool
+	if err := pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM pg_constraint
+			WHERE conrelid = 'rejection_records'::regclass
+			  AND contype = 'f'
+			  AND confrelid = 'source_items'::regclass
+		)`).Scan(&rejectionSourceForeignKey); err != nil {
+		t.Fatalf("query rejection source foreign key: %v", err)
+	}
+	if !rejectionSourceForeignKey {
+		t.Error("rejection_records must reference source_items")
+	}
+
+	for _, column := range []string{"source_item_id", "object_key", "sha256", "perceptual_hash", "byte_size", "processing_version"} {
+		assertColumn(t, ctx, pool, "work_assets", column)
+	}
+}
+
+func TestIngestionMigrationPreservesV1Content(t *testing.T) {
+	databaseURL := os.Getenv("TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("TEST_DATABASE_URL is not configured")
+	}
+
+	ctx := context.Background()
+	pool, err := postgres.Open(ctx, databaseURL)
+	if err != nil {
+		t.Fatalf("Open() error = %v", err)
+	}
+	t.Cleanup(pool.Close)
+
+	conn, err := pool.Acquire(ctx)
+	if err != nil {
+		t.Fatalf("Acquire() error = %v", err)
+	}
+	t.Cleanup(conn.Release)
+	for _, extension := range []string{"uuid-ossp", "pg_trgm"} {
+		if _, err := conn.Exec(ctx, `CREATE EXTENSION IF NOT EXISTS "`+extension+`" WITH SCHEMA public`); err != nil {
+			t.Fatalf("create extension %q: %v", extension, err)
+		}
+	}
+
+	schema := fmt.Sprintf("ingestion_v1_compat_%d", time.Now().UnixNano())
+	if _, err := conn.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
+		t.Fatalf("create isolated schema: %v", err)
+	}
+	t.Cleanup(func() {
+		if _, err := conn.Exec(ctx, "DROP SCHEMA "+schema+" CASCADE"); err != nil {
+			t.Errorf("drop isolated schema: %v", err)
+		}
+	})
+	if _, err := conn.Exec(ctx, "SET search_path TO "+schema+", public"); err != nil {
+		t.Fatalf("set isolated search path: %v", err)
+	}
+
+	v1, err := migrations.Files.ReadFile("00001_foundation.sql")
+	if err != nil {
+		t.Fatalf("read V1 migration: %v", err)
+	}
+	v1SQL := string(v1)
+	for _, extension := range []string{"pg_trgm", "vector", "uuid-ossp"} {
+		v1SQL = strings.Replace(v1SQL, `CREATE EXTENSION IF NOT EXISTS "`+extension+`";`, "", 1)
+	}
+	if _, err := conn.Exec(ctx, v1SQL); err != nil {
+		t.Fatalf("apply V1 migration: %v", err)
+	}
+
+	var workID string
+	if err := conn.QueryRow(ctx, `
+		INSERT INTO works (public_id, title, photographer_name)
+		VALUES ('v1-public-work', 'V1 title', 'V1 photographer')
+		RETURNING id`).Scan(&workID); err != nil {
+		t.Fatalf("insert V1 work: %v", err)
+	}
+	if _, err := conn.Exec(ctx, `
+		INSERT INTO work_assets (work_id, kind, url, width, height, format)
+		VALUES ($1, 'display', 'https://example.test/v1.webp', 1600, 1200, 'webp')`, workID); err != nil {
+		t.Fatalf("insert V1 work asset: %v", err)
+	}
+
+	v2, err := migrations.Files.ReadFile("00002_ingestion.sql")
+	if err != nil {
+		t.Fatalf("read V2 migration: %v", err)
+	}
+	if _, err := conn.Exec(ctx, string(v2)); err != nil {
+		t.Fatalf("apply V2 migration: %v", err)
+	}
+
+	var title, assetURL string
+	if err := conn.QueryRow(ctx, `
+		SELECT w.title, a.url
+		FROM works w
+		JOIN work_assets a ON a.work_id = w.id
+		WHERE w.public_id = 'v1-public-work' AND a.kind = 'display'`).Scan(&title, &assetURL); err != nil {
+		t.Fatalf("query V1 content after V2 migration: %v", err)
+	}
+	if title != "V1 title" || assetURL != "https://example.test/v1.webp" {
+		t.Errorf("V1 content after V2 migration = (%q, %q), want preserved work and asset", title, assetURL)
+	}
+}
+
+func assertUniqueIndex(t *testing.T, ctx context.Context, pool *pgxpool.Pool, table, columns string) {
+	t.Helper()
+	var exists bool
+	if err := pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			FROM pg_index i
+			JOIN pg_class c ON c.oid = i.indexrelid
+			WHERE i.indrelid = $1::regclass
+			  AND i.indisunique
+			  AND replace(pg_get_indexdef(i.indexrelid), ' ', '') LIKE '%' || replace($2, ' ', '') || '%'
+		)`, table, columns).Scan(&exists); err != nil {
+		t.Fatalf("query unique index for %s (%s): %v", table, columns, err)
+	}
+	if !exists {
+		t.Errorf("%s must have a unique index on (%s)", table, columns)
+	}
+}
+
+func assertColumn(t *testing.T, ctx context.Context, pool *pgxpool.Pool, table, column string) {
+	t.Helper()
+	var exists bool
+	if err := pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM information_schema.columns
+			WHERE table_schema = 'public' AND table_name = $1 AND column_name = $2
+		)`, table, column).Scan(&exists); err != nil {
+		t.Fatalf("query column %s.%s: %v", table, column, err)
+	}
+	if !exists {
+		t.Errorf("column %s.%s does not exist", table, column)
+	}
+}

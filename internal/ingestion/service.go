@@ -1,0 +1,175 @@
+package ingestion
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+)
+
+const (
+	RejectionLicense             = "LICENSE_REJECTED"
+	RejectionInvalidMedia        = "INVALID_MEDIA"
+	RejectionExactDuplicate      = "EXACT_DUPLICATE"
+	RejectionPerceptualDuplicate = "PERCEPTUAL_DUPLICATE"
+)
+
+type Downloader interface {
+	Download(context.Context, SourceRecord, string) (string, error)
+}
+type Inspector interface {
+	Inspect(context.Context, string) (InspectedMedia, error)
+}
+type Deduplicator interface {
+	Check(context.Context, InspectedMedia) error
+}
+type Store interface {
+	Store(context.Context, InspectedMedia) (StoreResult, error)
+}
+
+type WorkspaceManager interface {
+	CreateTemp(root, pattern string) (string, error)
+	RemoveAll(path string) error
+}
+
+type osWorkspace struct{}
+
+func (osWorkspace) CreateTemp(root, pattern string) (string, error) {
+	return os.MkdirTemp(root, pattern)
+}
+func (osWorkspace) RemoveAll(path string) error { return os.RemoveAll(path) }
+
+type ServiceConfig struct {
+	TempDir     string
+	RetryPolicy RetryPolicy
+	Workspace   WorkspaceManager
+}
+
+type Service struct {
+	tempDir      string
+	policy       RetryPolicy
+	workspace    WorkspaceManager
+	downloader   Downloader
+	inspector    Inspector
+	deduplicator Deduplicator
+	store        Store
+	repository   JobRepository
+}
+
+func NewService(config ServiceConfig, downloader Downloader, inspector Inspector, deduplicator Deduplicator, store Store, repository JobRepository) (*Service, error) {
+	if !config.RetryPolicy.valid() {
+		return nil, ErrInvalidRetryPolicy
+	}
+	if config.TempDir == "" {
+		return nil, fmt.Errorf("ingestion: temp dir is required")
+	}
+	if downloader == nil || inspector == nil || deduplicator == nil || store == nil || repository == nil {
+		return nil, fmt.Errorf("ingestion: service dependencies are required")
+	}
+	if config.Workspace == nil {
+		config.Workspace = osWorkspace{}
+	}
+	return &Service{tempDir: config.TempDir, policy: config.RetryPolicy, workspace: config.Workspace, downloader: downloader, inspector: inspector, deduplicator: deduplicator, store: store, repository: repository}, nil
+}
+
+// StoreFailure preserves the objects uploaded by a failed store attempt for
+// Task 5 compensation. Returned slices are defensive copies.
+type StoreFailure struct {
+	err     error
+	created []MediaObject
+}
+
+func (e *StoreFailure) Error() string                 { return e.err.Error() }
+func (e *StoreFailure) Unwrap() error                 { return e.err }
+func (e *StoreFailure) CreatedObjects() []MediaObject { return cloneObjects(e.created) }
+
+func cloneObjects(items []MediaObject) []MediaObject { return append([]MediaObject(nil), items...) }
+func cloneMedia(media ProcessedMedia) ProcessedMedia {
+	media.Objects = cloneObjects(media.Objects)
+	return media
+}
+
+func (s *Service) Process(ctx context.Context, job Job) (returnedErr error) {
+	if job.State != Claimed {
+		return ErrInvalidTransition
+	}
+	if job.AttemptCount < 1 || job.AttemptCount > s.policy.MaxAttempts() {
+		return ErrInvalidAttempt
+	}
+	dir, err := s.workspace.CreateTemp(s.tempDir, "ingestion-*")
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if cleanupErr := s.workspace.RemoveAll(dir); cleanupErr != nil {
+			returnedErr = errors.Join(returnedErr, cleanupErr)
+		}
+	}()
+	rejectSafely := func(code string, cause error) error {
+		// A rejection must never be recorded while its downloaded binary is
+		// known to remain on disk. The defer still protects every other exit.
+		if cleanupErr := s.workspace.RemoveAll(dir); cleanupErr != nil {
+			return errors.Join(cause, cleanupErr)
+		}
+		return s.reject(ctx, job, code, cause)
+	}
+	if err := ValidateLicense(job.Source); err != nil {
+		return rejectSafely(RejectionLicense, err)
+	}
+	path, err := s.downloader.Download(ctx, job.Source, dir)
+	if err != nil {
+		return s.handleFailure(ctx, job, err)
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(dir, path)
+	}
+	media, err := s.inspector.Inspect(ctx, path)
+	if err != nil {
+		return rejectSafely(RejectionInvalidMedia, errors.Join(ErrInvalidMedia, err))
+	}
+	media.TempPath = path
+	if err := s.deduplicator.Check(ctx, media); err != nil {
+		if errors.Is(err, ErrExactDuplicate) {
+			return rejectSafely(RejectionExactDuplicate, err)
+		}
+		if errors.Is(err, ErrPerceptualDuplicate) {
+			return rejectSafely(RejectionPerceptualDuplicate, err)
+		}
+		return s.handleFailure(ctx, job, err)
+	}
+	stored, err := s.store.Store(ctx, media)
+	if err != nil {
+		return &StoreFailure{err: err, created: cloneObjects(stored.CreatedObjects)}
+	}
+	result := JobResult{Job: job, Source: job.Source, Media: cloneMedia(stored.Media), CompletedAt: time.Now().UTC()}
+	if err := s.repository.Complete(ctx, result); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (s *Service) reject(ctx context.Context, job Job, code string, cause error) error {
+	rejection := Rejection{JobID: job.ID, SourceID: job.SourceID, State: Rejected, ReasonCode: code, AttemptCount: job.AttemptCount}
+	if err := s.repository.Reject(ctx, rejection); err != nil {
+		return errors.Join(cause, err)
+	}
+	return cause
+}
+
+func (s *Service) handleFailure(ctx context.Context, job Job, cause error) error {
+	if !IsRetryable(cause) {
+		job.State = Failed
+		job.NextAttemptAt = time.Time{}
+		return errors.Join(cause, s.repository.Retry(ctx, job, cause))
+	}
+	next, retryErr := ScheduleRetry(job, time.Now().UTC(), s.policy)
+	if retryErr != nil && !errors.Is(retryErr, ErrRetryExhausted) {
+		return errors.Join(cause, retryErr)
+	}
+	if err := s.repository.Retry(ctx, next, cause); err != nil {
+		return errors.Join(cause, retryErr, err)
+	}
+	return errors.Join(cause, retryErr)
+}

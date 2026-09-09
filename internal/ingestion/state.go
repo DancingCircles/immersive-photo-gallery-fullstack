@@ -1,0 +1,149 @@
+package ingestion
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"strings"
+	"time"
+)
+
+var (
+	ErrLicenseRejected     = errors.New("ingestion: license rejected")
+	ErrInvalidTransition   = errors.New("ingestion: invalid state transition")
+	ErrRetryExhausted      = errors.New("ingestion: retry exhausted")
+	ErrExactDuplicate      = errors.New("ingestion: exact duplicate")
+	ErrPerceptualDuplicate = errors.New("ingestion: perceptual duplicate")
+	ErrInvalidMedia        = errors.New("ingestion: invalid media")
+	ErrNoJob               = errors.New("ingestion: no claimable job")
+	ErrInvalidAttempt      = errors.New("ingestion: invalid attempt count")
+	ErrInvalidRetryPolicy  = errors.New("ingestion: invalid retry policy")
+)
+
+const (
+	DefaultMaxAttempts    = 3
+	DefaultBaseRetryDelay = time.Minute
+	DefaultMaxRetryDelay  = 30 * time.Minute
+)
+
+// RetryPolicy is an immutable, explicitly configured total-attempt policy.
+type RetryPolicy struct {
+	maxAttempts int
+	baseDelay   time.Duration
+	maxDelay    time.Duration
+}
+
+// NewRetryPolicy constructs the policy from config.IngestionConfig.MaxAttempts.
+func NewRetryPolicy(maxAttempts int) (RetryPolicy, error) {
+	if maxAttempts < 1 {
+		return RetryPolicy{}, ErrInvalidRetryPolicy
+	}
+	return RetryPolicy{maxAttempts: maxAttempts, baseDelay: DefaultBaseRetryDelay, maxDelay: DefaultMaxRetryDelay}, nil
+}
+
+func (p RetryPolicy) MaxAttempts() int { return p.maxAttempts }
+
+func (p RetryPolicy) valid() bool {
+	return p.maxAttempts > 0 && p.baseDelay > 0 && p.maxDelay >= p.baseDelay
+}
+
+// HTTPError exposes an HTTP response status without binding the domain to one
+// downloader implementation.
+type HTTPError struct {
+	StatusCode int
+	Err        error
+}
+
+func (e *HTTPError) Error() string {
+	if e.Err != nil {
+		return fmt.Sprintf("http status %d: %v", e.StatusCode, e.Err)
+	}
+	return fmt.Sprintf("http status %d", e.StatusCode)
+}
+
+func (e *HTTPError) Unwrap() error { return e.Err }
+
+func ValidateLicense(source SourceRecord) error {
+	if strings.TrimSpace(source.CreatorName) == "" || strings.TrimSpace(source.SourceURL) == "" || strings.TrimSpace(source.LicenseURL) == "" {
+		return ErrLicenseRejected
+	}
+	switch strings.ToLower(strings.TrimSpace(source.LicenseName)) {
+	case "public domain", "cc0", "cc by", "cc by-sa":
+		return nil
+	default:
+		return ErrLicenseRejected
+	}
+}
+
+func CanTransition(from, to JobState) bool {
+	return (from == Queued && to == Claimed) || (from == Claimed && (to == Completed || to == Rejected || to == Failed || to == Queued))
+}
+
+func RetryAt(attempts int, now time.Time, policy RetryPolicy) (time.Time, error) {
+	if !policy.valid() {
+		return time.Time{}, ErrInvalidRetryPolicy
+	}
+	if attempts < 1 || attempts > policy.maxAttempts {
+		return time.Time{}, ErrInvalidAttempt
+	}
+	if attempts == policy.maxAttempts {
+		return time.Time{}, ErrRetryExhausted
+	}
+	delay := time.Duration(1<<attempts) * policy.baseDelay
+	if delay > policy.maxDelay {
+		delay = policy.maxDelay
+	}
+	return now.Add(delay), nil
+}
+
+// ScheduleRetry returns a new job snapshot. The third failed attempt is
+// terminal, giving one initial attempt plus at most two retries.
+func ScheduleRetry(job Job, now time.Time, policy RetryPolicy) (Job, error) {
+	if job.State != Claimed {
+		return job, ErrInvalidTransition
+	}
+	nextAttemptAt, err := RetryAt(job.AttemptCount, now, policy)
+	if err != nil {
+		if errors.Is(err, ErrRetryExhausted) || errors.Is(err, ErrInvalidAttempt) {
+			job.State = Failed
+			job.NextAttemptAt = time.Time{}
+			job.LeaseOwner = ""
+			job.LeaseUntil = time.Time{}
+		}
+		return job, err
+	}
+	job.State = Queued
+	job.NextAttemptAt = nextAttemptAt
+	job.LeaseOwner = ""
+	job.LeaseUntil = time.Time{}
+	return job, nil
+}
+
+// IsRetryable accepts only HTTP timeout/rate-limit/server failures and errors
+// explicitly marked as temporary by an object-store adapter. Context
+// cancellation is never retried.
+func IsRetryable(err error) bool {
+	if err == nil || errors.Is(err, context.Canceled) {
+		return false
+	}
+
+	var httpErr *HTTPError
+	if errors.As(err, &httpErr) {
+		return httpErr.StatusCode == 429 || httpErr.StatusCode >= 500 && httpErr.StatusCode <= 599
+	}
+
+	var statusCode interface{ HTTPStatusCode() int }
+	if errors.As(err, &statusCode) {
+		status := statusCode.HTTPStatusCode()
+		return status == 429 || status >= 500 && status <= 599
+	}
+
+	var requestErr *url.Error
+	if errors.As(err, &requestErr) && requestErr.Timeout() {
+		return true
+	}
+
+	var temporary interface{ ObjectStoreTemporary() bool }
+	return errors.As(err, &temporary) && temporary.ObjectStoreTemporary()
+}

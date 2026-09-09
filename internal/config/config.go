@@ -23,6 +23,18 @@ type Config struct {
 	ShutdownTimeout   time.Duration
 	WorkerConcurrency int
 	LogLevel          string
+	Ingestion         IngestionConfig
+}
+
+// IngestionConfig contains the object-storage settings used only by the worker.
+type IngestionConfig struct {
+	TempDir        string
+	MinIOEndpoint  string
+	MinIOBucket    string
+	MinIOAccessKey string
+	MinIOSecretKey string
+	MinIOUseSSL    bool
+	MaxAttempts    int
 }
 
 // Load parses configuration without retaining global mutable state.
@@ -45,6 +57,10 @@ func Load() (Config, error) {
 	if !validLogLevel(logLevel) {
 		return Config{}, fmt.Errorf("config: LOG_LEVEL must be debug, info, warn, or error")
 	}
+	ingestion, err := loadIngestion()
+	if err != nil {
+		return Config{}, err
+	}
 
 	return Config{
 		HTTPAddr:          valueOrDefault("HTTP_ADDR", defaultHTTPAddr),
@@ -52,7 +68,41 @@ func Load() (Config, error) {
 		ShutdownTimeout:   shutdownTimeout,
 		WorkerConcurrency: workerConcurrency,
 		LogLevel:          logLevel,
+		Ingestion:         ingestion,
 	}, nil
+}
+
+func loadIngestion() (IngestionConfig, error) {
+	endpoint := strings.TrimSpace(os.Getenv("MINIO_ENDPOINT"))
+	bucket := strings.TrimSpace(os.Getenv("MINIO_BUCKET"))
+	if endpoint == "" && bucket != "" {
+		return IngestionConfig{}, fmt.Errorf("config: MINIO_ENDPOINT is required when MINIO_BUCKET is set")
+	}
+	if endpoint != "" && bucket == "" {
+		return IngestionConfig{}, fmt.Errorf("config: MINIO_BUCKET is required when MINIO_ENDPOINT is set")
+	}
+	maxAttempts, err := boundedInt("INGESTION_MAX_ATTEMPTS", 3, 1, 3)
+	if err != nil {
+		return IngestionConfig{}, err
+	}
+	useSSL, err := strconv.ParseBool(valueOrDefault("MINIO_USE_SSL", "false"))
+	if err != nil {
+		return IngestionConfig{}, fmt.Errorf("config: MINIO_USE_SSL must be true or false")
+	}
+	return IngestionConfig{TempDir: valueOrDefault("INGESTION_TEMP_DIR", os.TempDir()), MinIOEndpoint: endpoint, MinIOBucket: bucket, MinIOAccessKey: strings.TrimSpace(os.Getenv("MINIO_ACCESS_KEY")), MinIOSecretKey: strings.TrimSpace(os.Getenv("MINIO_SECRET_KEY")), MinIOUseSSL: useSSL, MaxAttempts: maxAttempts}, nil
+}
+
+func boundedInt(name string, fallback, minimum, maximum int) (int, error) {
+	raw := strings.TrimSpace(os.Getenv(name))
+	if raw == "" {
+		return fallback, nil
+	}
+
+	parsed, err := strconv.Atoi(raw)
+	if err != nil || parsed < minimum || parsed > maximum {
+		return 0, fmt.Errorf("config: %s must be between %d and %d", name, minimum, maximum)
+	}
+	return parsed, nil
 }
 
 func duration(name string, fallback time.Duration) (time.Duration, error) {
