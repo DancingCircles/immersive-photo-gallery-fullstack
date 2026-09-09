@@ -10,6 +10,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -132,6 +135,81 @@ func TestIngestionPipeline(t *testing.T) {
 			t.Fatalf("stored object %q: info=%+v error=%v", key, info, err)
 		}
 	}
+}
+
+func TestOwnerImportQueuesFixture(t *testing.T) {
+	databaseURL := os.Getenv("TEST_DATABASE_URL")
+	endpoint := os.Getenv("TEST_MINIO_ENDPOINT")
+	bucket := os.Getenv("TEST_MINIO_BUCKET")
+	accessKey := os.Getenv("TEST_MINIO_ACCESS_KEY")
+	secretKey := os.Getenv("TEST_MINIO_SECRET_KEY")
+	if databaseURL == "" || endpoint == "" || bucket == "" || accessKey == "" || secretKey == "" {
+		t.Skip("set TEST_DATABASE_URL and TEST_MINIO_* to run the Compose integration test")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	pool, err := postgres.Open(ctx, databaseURL)
+	if err != nil {
+		t.Fatalf("open PostgreSQL: %v", err)
+	}
+	defer pool.Close()
+	if err := postgres.Migrate(ctx, pool); err != nil {
+		t.Fatalf("migrate PostgreSQL: %v", err)
+	}
+	objects, err := storage.NewMinIO(endpoint, bucket, accessKey, secretKey, false)
+	if err != nil {
+		t.Fatalf("create MinIO store: %v", err)
+	}
+
+	fixturePath := filepath.Join(t.TempDir(), "owner-import.png")
+	if err := os.WriteFile(fixturePath, fixtureImage(t), 0o600); err != nil {
+		t.Fatalf("write owner fixture: %v", err)
+	}
+	root, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatalf("resolve repository root: %v", err)
+	}
+	command := exec.CommandContext(ctx, "go", "run", "./cmd/owner", "import",
+		"--file", fixturePath,
+		"--source-url", "https://example.test/owner-fixture",
+		"--license", "CC BY",
+		"--license-url", "https://creativecommons.org/licenses/by/4.0/",
+		"--creator", "Integration Owner",
+	)
+	command.Dir = root
+	command.Env = append(os.Environ(), "DATABASE_URL="+databaseURL)
+	output, err := command.CombinedOutput()
+	if err != nil {
+		t.Fatalf("owner import: %v\n%s", err, output)
+	}
+	sourceID := ownerImportSourceID(t, string(output))
+	defer cleanupPipelineData(t, context.Background(), pool, objects, sourceID)
+
+	var provider, sourceURL, licenseName string
+	if err := pool.QueryRow(ctx, `SELECT provider,source_url,license_name FROM source_items WHERE id=$1`, sourceID).Scan(&provider, &sourceURL, &licenseName); err != nil {
+		t.Fatalf("query owner source: %v", err)
+	}
+	if provider != "owner" || sourceURL != "https://example.test/owner-fixture" || licenseName != "CC BY" {
+		t.Fatalf("owner source = provider=%q sourceURL=%q license=%q", provider, sourceURL, licenseName)
+	}
+	var jobs int
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM ingestion_jobs WHERE source_item_id=$1`, sourceID).Scan(&jobs); err != nil {
+		t.Fatalf("query owner job: %v", err)
+	}
+	if jobs != 1 {
+		t.Fatalf("owner job count = %d, want 1", jobs)
+	}
+}
+
+func ownerImportSourceID(t *testing.T, output string) string {
+	t.Helper()
+	for _, field := range strings.Fields(output) {
+		if sourceID, found := strings.CutPrefix(field, "source="); found && sourceID != "" {
+			return sourceID
+		}
+	}
+	t.Fatalf("owner import output = %q, want source ID", output)
+	return ""
 }
 
 func fixtureImage(t *testing.T) []byte {
