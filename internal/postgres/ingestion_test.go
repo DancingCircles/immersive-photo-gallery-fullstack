@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -196,6 +197,63 @@ func TestIngestionRepositoryRecoversExpiredLeaseAndPersistsRetry(t *testing.T) {
 	}
 	if state != "queued" || at.Before(next.Add(-time.Second)) {
 		t.Fatalf("retry state=%s at=%s", state, at)
+	}
+}
+
+func TestIngestionRepositoryConcurrentClaimersReceiveDifferentJobs(t *testing.T) {
+	databaseURL := os.Getenv("TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("TEST_DATABASE_URL is not configured")
+	}
+	ctx := context.Background()
+	pool, err := postgres.Open(ctx, databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	if err := postgres.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, "TRUNCATE rejection_records, ingestion_jobs, source_items CASCADE"); err != nil {
+		t.Fatal(err)
+	}
+	r := postgres.NewIngestionRepository(pool)
+	for _, id := range []string{"one", "two"} {
+		s, err := r.UpsertSource(ctx, ingestion.SourceRecord{Provider: "concurrent", ExternalID: id, SourceURL: "https://example.test/" + id, MediaURL: "https://example.test/" + id + ".jpg", CreatorName: "C", LicenseName: "CC BY", LicenseURL: "https://example.test/license"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.Enqueue(ctx, s.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	jobs := make(chan ingestion.Job, 2)
+	errs := make(chan error, 2)
+	var wg sync.WaitGroup
+	for _, owner := range []string{"worker-a", "worker-b"} {
+		wg.Add(1)
+		go func(owner string) {
+			defer wg.Done()
+			j, e := r.Claim(ctx, owner, time.Minute)
+			if e != nil {
+				errs <- e
+				return
+			}
+			jobs <- j
+		}(owner)
+	}
+	wg.Wait()
+	close(jobs)
+	close(errs)
+	for e := range errs {
+		t.Fatal(e)
+	}
+	seen := map[string]bool{}
+	for j := range jobs {
+		seen[j.ID] = true
+	}
+	if len(seen) != 2 {
+		t.Fatalf("claimed %d unique jobs, want 2", len(seen))
 	}
 }
 
