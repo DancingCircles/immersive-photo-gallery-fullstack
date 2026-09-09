@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 const (
@@ -26,7 +28,8 @@ type Deduplicator interface {
 	Check(context.Context, InspectedMedia) error
 }
 type Store interface {
-	Store(context.Context, InspectedMedia) (StoreResult, error)
+	Store(context.Context, string, InspectedMedia) (StoreResult, error)
+	Delete(context.Context, []MediaObject) error
 }
 
 type WorkspaceManager interface {
@@ -45,6 +48,7 @@ type ServiceConfig struct {
 	TempDir     string
 	RetryPolicy RetryPolicy
 	Workspace   WorkspaceManager
+	NewWorkID   func() string
 }
 
 type Service struct {
@@ -56,6 +60,7 @@ type Service struct {
 	deduplicator Deduplicator
 	store        Store
 	repository   JobRepository
+	newWorkID    func() string
 }
 
 func NewService(config ServiceConfig, downloader Downloader, inspector Inspector, deduplicator Deduplicator, store Store, repository JobRepository) (*Service, error) {
@@ -71,7 +76,10 @@ func NewService(config ServiceConfig, downloader Downloader, inspector Inspector
 	if config.Workspace == nil {
 		config.Workspace = osWorkspace{}
 	}
-	return &Service{tempDir: config.TempDir, policy: config.RetryPolicy, workspace: config.Workspace, downloader: downloader, inspector: inspector, deduplicator: deduplicator, store: store, repository: repository}, nil
+	if config.NewWorkID == nil {
+		config.NewWorkID = uuid.NewString
+	}
+	return &Service{tempDir: config.TempDir, policy: config.RetryPolicy, workspace: config.Workspace, downloader: downloader, inspector: inspector, deduplicator: deduplicator, store: store, repository: repository, newWorkID: config.NewWorkID}, nil
 }
 
 // StoreFailure preserves the objects uploaded by a failed store attempt for
@@ -139,15 +147,23 @@ func (s *Service) Process(ctx context.Context, job Job) (returnedErr error) {
 		}
 		return s.handleFailure(ctx, job, err)
 	}
-	stored, err := s.store.Store(ctx, media)
+	workID := s.newWorkID()
+	stored, err := s.store.Store(ctx, workID, media)
 	if err != nil {
-		return &StoreFailure{err: err, created: cloneObjects(stored.CreatedObjects)}
+		return s.handleFailure(ctx, job, errors.Join(err, s.compensate(ctx, stored.CreatedObjects)))
 	}
-	result := JobResult{Job: job, Source: job.Source, Media: cloneMedia(stored.Media), CompletedAt: time.Now().UTC()}
+	result := JobResult{Job: job, Source: job.Source, WorkID: workID, Media: cloneMedia(stored.Media), CompletedAt: time.Now().UTC()}
 	if err := s.repository.Complete(ctx, result); err != nil {
-		return err
+		return s.handleFailure(ctx, job, errors.Join(err, s.compensate(ctx, stored.CreatedObjects)))
 	}
 	return nil
+}
+
+func (s *Service) compensate(ctx context.Context, objects []MediaObject) error {
+	if len(objects) == 0 {
+		return nil
+	}
+	return s.store.Delete(ctx, cloneObjects(objects))
 }
 
 func (s *Service) reject(ctx context.Context, job Job, code string, cause error) error {

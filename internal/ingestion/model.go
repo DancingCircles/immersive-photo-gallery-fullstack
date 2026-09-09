@@ -107,6 +107,7 @@ type StoreResult struct {
 type JobResult struct {
 	Job         Job
 	Source      SourceRecord
+	WorkID      string
 	Media       ProcessedMedia
 	CompletedAt time.Time
 }

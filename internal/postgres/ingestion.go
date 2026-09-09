@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/ingestion"
@@ -65,6 +66,21 @@ func (r *IngestionRepository) Claim(ctx context.Context, owner string, lease tim
 	if err != nil {
 		return ingestion.Job{}, fmt.Errorf("postgres: claim: %w", err)
 	}
+	const sourceQuery = `SELECT id,provider,external_id,source_url,media_url,creator_name,license_name,license_url,license_snapshot::text,created_at FROM source_items WHERE id=$1`
+	if err := tx.QueryRow(ctx, sourceQuery, job.SourceID).Scan(
+		&job.Source.ID,
+		&job.Source.Provider,
+		&job.Source.ExternalID,
+		&job.Source.SourceURL,
+		&job.Source.MediaURL,
+		&job.Source.CreatorName,
+		&job.Source.LicenseName,
+		&job.Source.LicenseURL,
+		&job.Source.LicenseSnapshot,
+		&job.Source.RetrievedAt,
+	); err != nil {
+		return ingestion.Job{}, fmt.Errorf("postgres: claim source: %w", err)
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return ingestion.Job{}, fmt.Errorf("postgres: commit claim: %w", err)
 	}
@@ -72,11 +88,67 @@ func (r *IngestionRepository) Claim(ctx context.Context, owner string, lease tim
 }
 
 func (r *IngestionRepository) Complete(ctx context.Context, result ingestion.JobResult) error {
-	_, err := r.pool.Exec(ctx, `UPDATE ingestion_jobs SET state='completed',lease_owner=NULL,lease_until=NULL WHERE id=$1 AND state='claimed'`, result.Job.ID)
+	if result.WorkID == "" || len(result.Media.Objects) != 3 {
+		return fmt.Errorf("postgres: incomplete completion result")
+	}
+	tx, err := r.pool.Begin(ctx)
 	if err != nil {
-		return fmt.Errorf("postgres: complete: %w", err)
+		return fmt.Errorf("postgres: begin complete: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	var sourceID string
+	err = tx.QueryRow(ctx, `SELECT source_item_id FROM ingestion_jobs WHERE id=$1 AND state='claimed' FOR UPDATE`, result.Job.ID).Scan(&sourceID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ingestion.ErrInvalidTransition
+	}
+	if err != nil {
+		return fmt.Errorf("postgres: complete job: %w", err)
+	}
+	if sourceID != result.Source.ID || sourceID != result.Job.SourceID {
+		return fmt.Errorf("postgres: completion source does not match claimed job")
+	}
+
+	title := strings.TrimSpace(result.Source.ExternalID)
+	if title == "" {
+		title = "Imported work"
+	}
+	publicID := "work-" + result.WorkID
+	if _, err = tx.Exec(ctx, `INSERT INTO works (id,public_id,status,title,photographer_name) VALUES ($1,$2,'draft',$3,$4)`, result.WorkID, publicID, title, result.Source.CreatorName); err != nil {
+		return fmt.Errorf("postgres: create work: %w", err)
+	}
+	if _, err = tx.Exec(ctx, `INSERT INTO work_attributions (work_id,creator_name,creator_url,source_url,license_name,license_url,license_snapshot) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb)`, result.WorkID, result.Source.CreatorName, result.Source.CreatorURL, result.Source.SourceURL, result.Source.LicenseName, result.Source.LicenseURL, defaultJSON(result.Source.LicenseSnapshot)); err != nil {
+		return fmt.Errorf("postgres: create attribution: %w", err)
+	}
+	for _, object := range result.Media.Objects {
+		if _, err = tx.Exec(ctx, `INSERT INTO work_assets (work_id,kind,url,width,height,format,source_item_id,object_key,sha256,perceptual_hash,byte_size,processing_version) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, result.WorkID, object.Kind, object.ObjectKey, object.Width, object.Height, object.Format, sourceID, object.ObjectKey, nullableString(object.SHA256), nullableString(object.PerceptualHash), object.ByteSize, object.ProcessingVersion); err != nil {
+			return fmt.Errorf("postgres: create %s asset: %w", object.Kind, err)
+		}
+	}
+	if _, err = tx.Exec(ctx, `UPDATE source_items SET state='completed' WHERE id=$1`, sourceID); err != nil {
+		return fmt.Errorf("postgres: complete source: %w", err)
+	}
+	if _, err = tx.Exec(ctx, `UPDATE ingestion_jobs SET state='completed',lease_owner=NULL,lease_until=NULL WHERE id=$1`, result.Job.ID); err != nil {
+		return fmt.Errorf("postgres: complete job: %w", err)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return fmt.Errorf("postgres: commit complete: %w", err)
 	}
 	return nil
+}
+
+func nullableString(value string) any {
+	if value == "" {
+		return nil
+	}
+	return value
+}
+
+func defaultJSON(value string) string {
+	if strings.TrimSpace(value) == "" {
+		return "{}"
+	}
+	return value
 }
 func (r *IngestionRepository) Retry(ctx context.Context, job ingestion.Job, cause error) error {
 	_, err := r.pool.Exec(ctx, `UPDATE ingestion_jobs SET state=$2,next_attempt_at=COALESCE(NULLIF($3,'epoch'::timestamptz),now()),lease_owner=NULL,lease_until=NULL WHERE id=$1`, job.ID, job.State, job.NextAttemptAt)

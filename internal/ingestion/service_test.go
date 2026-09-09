@@ -187,26 +187,23 @@ func TestProcessDoesNotPersistRejectionWhenCleanupFails(t *testing.T) {
 	}
 }
 
-func TestProcessStoreFailureCarriesCreatedObjectSnapshot(t *testing.T) {
+func TestProcessStoreFailureDeletesOnlyObjectsCreatedByThisAttempt(t *testing.T) {
 	created := []MediaObject{{ObjectKey: "original/work/sha.jpg"}}
-	storeErr := errors.New("second upload failed")
+	storeErr := &HTTPError{StatusCode: 503, Err: errors.New("second upload failed")}
 	store := &recordingStore{result: StoreResult{CreatedObjects: created}, err: storeErr}
-	service := newTestService(t, &recordingDownloader{t: t}, &recordingInspector{}, &recordingDeduplicator{}, store, &recordingRepository{}, nil)
+	repository := &recordingRepository{}
+	service := newTestService(t, &recordingDownloader{t: t}, &recordingInspector{}, &recordingDeduplicator{}, store, repository, nil)
 
 	err := service.Process(context.Background(), claimedJob())
 
-	var failure *StoreFailure
-	if !errors.As(err, &failure) || !errors.Is(err, storeErr) {
-		t.Fatalf("Process() error = %v, want StoreFailure wrapping store error", err)
+	if !errors.Is(err, storeErr) {
+		t.Fatalf("Process() error = %v, want store error", err)
 	}
-	created[0].ObjectKey = "mutated"
-	objects := failure.CreatedObjects()
-	if len(objects) != 1 || objects[0].ObjectKey != "original/work/sha.jpg" {
-		t.Fatalf("StoreFailure.CreatedObjects() = %+v, want immutable partial result", objects)
+	if repository.retry == nil || repository.retry.State != Queued {
+		t.Fatalf("retry state = %+v, want queued retry", repository.retry)
 	}
-	objects[0].ObjectKey = "caller-mutated"
-	if failure.CreatedObjects()[0].ObjectKey != "original/work/sha.jpg" {
-		t.Fatal("StoreFailure exposes a mutable created-object alias")
+	if len(store.deleted) != 1 || store.deleted[0].ObjectKey != "original/work/sha.jpg" {
+		t.Fatalf("deleted objects = %+v, want the partially uploaded object", store.deleted)
 	}
 }
 
@@ -299,14 +296,20 @@ type recordingDeduplicator struct{ err error }
 func (d *recordingDeduplicator) Check(context.Context, InspectedMedia) error { return d.err }
 
 type recordingStore struct {
-	called bool
-	err    error
-	result StoreResult
+	called  bool
+	err     error
+	result  StoreResult
+	deleted []MediaObject
 }
 
-func (s *recordingStore) Store(_ context.Context, _ InspectedMedia) (StoreResult, error) {
+func (s *recordingStore) Store(_ context.Context, _ string, _ InspectedMedia) (StoreResult, error) {
 	s.called = true
 	return s.result, s.err
+}
+
+func (s *recordingStore) Delete(_ context.Context, objects []MediaObject) error {
+	s.deleted = cloneObjects(objects)
+	return nil
 }
 
 type recordingWorkspace struct {

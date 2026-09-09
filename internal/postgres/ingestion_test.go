@@ -12,6 +12,7 @@ import (
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/ingestion"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/postgres"
 	"github.com/DancingCircles/immersive-photo-gallery-api/migrations"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -136,6 +137,9 @@ func TestIngestionRepositoryUpsertsEnqueuesClaimsAndRejects(t *testing.T) {
 	if claimed.ID != job.ID || claimed.State != ingestion.Claimed || claimed.AttemptCount != 1 {
 		t.Fatalf("claimed = %+v", claimed)
 	}
+	if claimed.Source.Provider != source.Provider || claimed.Source.ExternalID != source.ExternalID || claimed.Source.SourceURL != source.SourceURL || claimed.Source.MediaURL != source.MediaURL || claimed.Source.CreatorName != source.CreatorName || claimed.Source.LicenseName != source.LicenseName || claimed.Source.LicenseURL != source.LicenseURL {
+		t.Fatalf("claimed source = %+v, want persisted source %+v", claimed.Source, source)
+	}
 	if err := repository.Reject(ctx, ingestion.Rejection{JobID: claimed.ID, SourceID: claimed.SourceID, State: ingestion.Rejected, ReasonCode: "TEST", AttemptCount: claimed.AttemptCount}); err != nil {
 		t.Fatal(err)
 	}
@@ -197,6 +201,68 @@ func TestIngestionRepositoryRecoversExpiredLeaseAndPersistsRetry(t *testing.T) {
 	}
 	if state != "queued" || at.Before(next.Add(-time.Second)) {
 		t.Fatalf("retry state=%s at=%s", state, at)
+	}
+}
+
+func TestIngestionRepositoryCompletesJobWithDraftWorkAndAssets(t *testing.T) {
+	databaseURL := os.Getenv("TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("TEST_DATABASE_URL is not configured")
+	}
+	ctx := context.Background()
+	pool, err := postgres.Open(ctx, databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	if err := postgres.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	r := postgres.NewIngestionRepository(pool)
+	source, err := r.UpsertSource(ctx, ingestion.SourceRecord{Provider: "completion", ExternalID: fmt.Sprintf("source-%d", time.Now().UnixNano()), SourceURL: "https://example.test/source", MediaURL: "https://example.test/image.jpg", CreatorName: "Creator", LicenseName: "CC BY", LicenseURL: "https://creativecommons.org/licenses/by/4.0/"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	job, err := r.Enqueue(ctx, source.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claimed, err := r.Claim(ctx, "completion-worker", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	workID := uuid.NewString()
+	t.Cleanup(func() {
+		_, _ = pool.Exec(ctx, "DELETE FROM work_assets WHERE work_id=$1", workID)
+		_, _ = pool.Exec(ctx, "DELETE FROM work_attributions WHERE work_id=$1", workID)
+		_, _ = pool.Exec(ctx, "DELETE FROM works WHERE id=$1", workID)
+		_, _ = pool.Exec(ctx, "DELETE FROM ingestion_jobs WHERE id=$1", job.ID)
+		_, _ = pool.Exec(ctx, "DELETE FROM source_items WHERE id=$1", source.ID)
+	})
+	result := ingestion.JobResult{Job: claimed, Source: claimed.Source, WorkID: workID, Media: ingestion.ProcessedMedia{Objects: []ingestion.MediaObject{
+		{Kind: "original", ObjectKey: "originals/work/source.jpg", Format: "jpg", Width: 640, Height: 400, ByteSize: 12, SHA256: "complete-" + workID, PerceptualHash: "abc", ProcessingVersion: "v1"},
+		{Kind: "thumbnail", ObjectKey: "derivatives/work/thumb.webp", Format: "webp", Width: 480, Height: 300, ByteSize: 10, ProcessingVersion: "v1"},
+		{Kind: "display", ObjectKey: "derivatives/work/display.webp", Format: "webp", Width: 640, Height: 400, ByteSize: 11, ProcessingVersion: "v1"},
+	}}}
+	if err := r.Complete(ctx, result); err != nil {
+		t.Fatalf("Complete: %v", err)
+	}
+	var jobState, sourceState string
+	var assetCount, attributionCount int
+	if err := pool.QueryRow(ctx, "SELECT state FROM ingestion_jobs WHERE id=$1", job.ID).Scan(&jobState); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, "SELECT state FROM source_items WHERE id=$1", source.ID).Scan(&sourceState); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM work_assets WHERE work_id=$1", workID).Scan(&assetCount); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM work_attributions WHERE work_id=$1", workID).Scan(&attributionCount); err != nil {
+		t.Fatal(err)
+	}
+	if jobState != "completed" || sourceState != "completed" || assetCount != 3 || attributionCount != 1 {
+		t.Fatalf("completion state job=%q source=%q assets=%d attribution=%d", jobState, sourceState, assetCount, attributionCount)
 	}
 }
 
