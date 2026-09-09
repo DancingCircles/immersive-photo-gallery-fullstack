@@ -30,7 +30,13 @@ func NewHTTPDownloader(client *http.Client) *HTTPDownloader {
 
 func (d *HTTPDownloader) Download(ctx context.Context, source SourceRecord, destinationDir string) (string, error) {
 	parsed, err := url.Parse(source.MediaURL)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+	if err != nil {
+		return "", fmt.Errorf("ingestion: invalid media URL")
+	}
+	if parsed.Scheme == "file" {
+		return copyOwnerFile(parsed, destinationDir)
+	}
+	if (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
 		return "", fmt.Errorf("ingestion: invalid media URL")
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, parsed.String(), nil)
@@ -72,6 +78,42 @@ func (d *HTTPDownloader) Download(ctx context.Context, source SourceRecord, dest
 		return "", fmt.Errorf("ingestion: close downloaded media: %w", err)
 	}
 	return path, nil
+}
+
+func copyOwnerFile(parsed *url.URL, destinationDir string) (string, error) {
+	path := filepath.FromSlash(parsed.Path)
+	if len(path) >= 3 && path[0] == filepath.Separator && path[2] == ':' {
+		path = path[1:]
+	}
+	source, err := os.Open(path)
+	if err != nil {
+		return "", fmt.Errorf("ingestion: open owner media: %w", err)
+	}
+	defer source.Close()
+	extension := filepath.Ext(path)
+	if extension == "" || len(extension) > 10 {
+		extension = ".download"
+	}
+	destination, err := os.CreateTemp(destinationDir, "media-*"+extension)
+	if err != nil {
+		return "", fmt.Errorf("ingestion: create temporary media: %w", err)
+	}
+	destinationPath := destination.Name()
+	if err := destination.Chmod(0o600); err != nil {
+		_ = destination.Close()
+		_ = os.Remove(destinationPath)
+		return "", fmt.Errorf("ingestion: protect temporary media: %w", err)
+	}
+	if _, err := io.Copy(destination, source); err != nil {
+		_ = destination.Close()
+		_ = os.Remove(destinationPath)
+		return "", fmt.Errorf("ingestion: copy owner media: %w", err)
+	}
+	if err := destination.Close(); err != nil {
+		_ = os.Remove(destinationPath)
+		return "", fmt.Errorf("ingestion: close owner media: %w", err)
+	}
+	return destinationPath, nil
 }
 
 // MediaInspector adapts the deterministic media package to the pipeline.

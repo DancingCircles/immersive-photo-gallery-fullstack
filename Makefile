@@ -1,4 +1,4 @@
-.PHONY: test vet compose-up compose-down migrate smoke
+.PHONY: test vet compose-up compose-down migrate smoke owner-help
 
 test:
 	go test ./...
@@ -17,3 +17,6 @@ migrate:
 
 smoke:
 	pwsh -File scripts/smoke.ps1
+
+owner-help:
+	go run ./cmd/owner --help

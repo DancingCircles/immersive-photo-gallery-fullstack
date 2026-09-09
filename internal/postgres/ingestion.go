@@ -15,6 +15,13 @@ import (
 // IngestionRepository owns source identity, lease claiming and terminal job state.
 type IngestionRepository struct{ pool *pgxpool.Pool }
 
+type RejectionRecord struct {
+	SourceID     string
+	ReasonCode   string
+	AttemptCount int
+	CreatedAt    time.Time
+}
+
 func NewIngestionRepository(pool *pgxpool.Pool) *IngestionRepository {
 	return &IngestionRepository{pool: pool}
 }
@@ -196,6 +203,41 @@ func (r *IngestionRepository) Reject(ctx context.Context, rejection ingestion.Re
 		return fmt.Errorf("postgres: reject job: %w", err)
 	}
 	return tx.Commit(ctx)
+}
+
+// RetryJob requeues a terminally failed job on an explicit owner action.
+func (r *IngestionRepository) RetryJob(ctx context.Context, jobID string) error {
+	command, err := r.pool.Exec(ctx, `UPDATE ingestion_jobs SET state='queued',attempt_count=0,next_attempt_at=now(),lease_owner=NULL,lease_until=NULL WHERE id=$1 AND state='failed'`, jobID)
+	if err != nil {
+		return fmt.Errorf("postgres: retry job: %w", err)
+	}
+	if command.RowsAffected() != 1 {
+		return fmt.Errorf("postgres: retry job: only failed jobs can be retried")
+	}
+	return nil
+}
+
+func (r *IngestionRepository) ListRejections(ctx context.Context, limit int) ([]RejectionRecord, error) {
+	if limit < 1 || limit > 100 {
+		return nil, fmt.Errorf("postgres: rejection limit must be between 1 and 100")
+	}
+	rows, err := r.pool.Query(ctx, `SELECT source_item_id,reason_code,attempt_count,created_at FROM rejection_records ORDER BY created_at DESC LIMIT $1`, limit)
+	if err != nil {
+		return nil, fmt.Errorf("postgres: list rejections: %w", err)
+	}
+	defer rows.Close()
+	items := make([]RejectionRecord, 0, limit)
+	for rows.Next() {
+		var item RejectionRecord
+		if err := rows.Scan(&item.SourceID, &item.ReasonCode, &item.AttemptCount, &item.CreatedAt); err != nil {
+			return nil, fmt.Errorf("postgres: scan rejection: %w", err)
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("postgres: iterate rejections: %w", err)
+	}
+	return items, nil
 }
 
 type row interface{ Scan(...any) error }

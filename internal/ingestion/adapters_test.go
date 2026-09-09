@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -39,6 +40,22 @@ func TestHTTPDownloaderPreservesRetryableHTTPStatus(t *testing.T) {
 	var status *HTTPError
 	if !errors.As(err, &status) || status.StatusCode != http.StatusServiceUnavailable || !IsRetryable(err) {
 		t.Fatalf("Download() error = %v, want retryable HTTP 503", err)
+	}
+}
+
+func TestHTTPDownloaderCopiesOwnerFileURL(t *testing.T) {
+	sourcePath := filepath.Join(t.TempDir(), "owner-image.jpg")
+	if err := os.WriteFile(sourcePath, []byte("owner bytes"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mediaURL := "file:///" + filepath.ToSlash(sourcePath)
+	path, err := NewHTTPDownloader(nil).Download(context.Background(), SourceRecord{MediaURL: mediaURL}, t.TempDir())
+	if err != nil {
+		t.Fatalf("Download: %v", err)
+	}
+	contents, err := os.ReadFile(path)
+	if err != nil || string(contents) != "owner bytes" {
+		t.Fatalf("copied contents = %q, error = %v", contents, err)
 	}
 }
 
