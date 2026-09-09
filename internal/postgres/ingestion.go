@@ -39,6 +39,16 @@ func (r *IngestionRepository) Enqueue(ctx context.Context, sourceID string) (ing
 	return scanJob(r.pool.QueryRow(ctx, q, sourceID))
 }
 
+// HasExactSHA256 reports whether an accepted asset already owns the content hash.
+func (r *IngestionRepository) HasExactSHA256(ctx context.Context, sha256 string) (bool, error) {
+	var exists bool
+	err := r.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM work_assets WHERE sha256 = $1)`, sha256).Scan(&exists)
+	if err != nil {
+		return false, fmt.Errorf("postgres: exact hash lookup: %w", err)
+	}
+	return exists, nil
+}
+
 func (r *IngestionRepository) Claim(ctx context.Context, owner string, lease time.Duration) (ingestion.Job, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {

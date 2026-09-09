@@ -257,6 +257,39 @@ func TestIngestionRepositoryConcurrentClaimersReceiveDifferentJobs(t *testing.T)
 	}
 }
 
+func TestIngestionRepositoryFindsExactAssetHash(t *testing.T) {
+	databaseURL := os.Getenv("TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("TEST_DATABASE_URL is not configured")
+	}
+	ctx := context.Background()
+	pool, err := postgres.Open(ctx, databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	if err := postgres.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	publicID := fmt.Sprintf("hash-%d", time.Now().UnixNano())
+	var workID string
+	if err := pool.QueryRow(ctx, `INSERT INTO works (public_id,title,photographer_name) VALUES ($1,'hash','creator') RETURNING id`, publicID).Scan(&workID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO work_assets (work_id,kind,url,width,height,format,sha256) VALUES ($1,'original','https://example.test/o',1,1,'jpg','known-sha')`, workID); err != nil {
+		t.Fatal(err)
+	}
+	r := postgres.NewIngestionRepository(pool)
+	found, err := r.HasExactSHA256(ctx, "known-sha")
+	if err != nil || !found {
+		t.Fatalf("known hash = %v,%v", found, err)
+	}
+	found, err = r.HasExactSHA256(ctx, "missing")
+	if err != nil || found {
+		t.Fatalf("missing hash = %v,%v", found, err)
+	}
+}
+
 func TestIngestionMigrationPreservesV1Content(t *testing.T) {
 	databaseURL := os.Getenv("TEST_DATABASE_URL")
 	if databaseURL == "" {
