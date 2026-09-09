@@ -91,6 +91,18 @@ func TestDatabaseDeduplicatorAllowsDistinctMedia(t *testing.T) {
 	}
 }
 
+func TestDatabaseDeduplicatorSupportsLegacyPrefixedPerceptualHashes(t *testing.T) {
+	repository := hashLookup{perceptual: []string{"p:0000000000000001"}}
+	deduplicator, err := NewDatabaseDeduplicator(&repository, 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = deduplicator.Check(context.Background(), InspectedMedia{SHA256: "new", PerceptualHash: "p:0000000000000000"})
+	if !errors.Is(err, ErrPerceptualDuplicate) {
+		t.Fatalf("Check() error = %v, want perceptual duplicate", err)
+	}
+}
+
 type hashLookup struct {
 	exact      bool
 	perceptual []string

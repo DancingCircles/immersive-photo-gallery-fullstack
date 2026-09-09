@@ -44,7 +44,7 @@ func Inspect(path string) (Inspection, error) {
 	if err != nil {
 		return Inspection{}, fmt.Errorf("media: hash: %w", err)
 	}
-	return Inspection{Width: b.Dx(), Height: b.Dy(), SHA256: fmt.Sprintf("%x", sha256.Sum256(bytes)), PerceptualHash: hash.ToString(), Extension: extension(format), ContentType: contentType(format), ByteSize: int64(len(bytes))}, nil
+	return Inspection{Width: b.Dx(), Height: b.Dy(), SHA256: fmt.Sprintf("%x", sha256.Sum256(bytes)), PerceptualHash: fmt.Sprintf("%016x", hash.GetHash()), Extension: extension(format), ContentType: contentType(format), ByteSize: int64(len(bytes))}, nil
 }
 func extension(format string) string {
 	if format == "jpeg" {

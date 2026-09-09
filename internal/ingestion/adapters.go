@@ -157,7 +157,7 @@ func (d *DatabaseDeduplicator) Check(ctx context.Context, inspected InspectedMed
 	if found {
 		return ErrExactDuplicate
 	}
-	candidate, err := strconv.ParseUint(strings.TrimSpace(inspected.PerceptualHash), 16, 64)
+	candidate, err := parsePerceptualHash(inspected.PerceptualHash)
 	if err != nil {
 		return fmt.Errorf("ingestion: parse perceptual hash: %w", err)
 	}
@@ -166,7 +166,7 @@ func (d *DatabaseDeduplicator) Check(ctx context.Context, inspected InspectedMed
 		return fmt.Errorf("ingestion: perceptual duplicate lookup: %w", err)
 	}
 	for _, hash := range existing {
-		other, err := strconv.ParseUint(strings.TrimSpace(hash), 16, 64)
+		other, err := parsePerceptualHash(hash)
 		if err != nil {
 			return fmt.Errorf("ingestion: parse stored perceptual hash: %w", err)
 		}
@@ -175,6 +175,12 @@ func (d *DatabaseDeduplicator) Check(ctx context.Context, inspected InspectedMed
 		}
 	}
 	return nil
+}
+
+func parsePerceptualHash(value string) (uint64, error) {
+	value = strings.TrimSpace(value)
+	value = strings.TrimPrefix(value, "p:")
+	return strconv.ParseUint(value, 16, 64)
 }
 
 func bitsOnesCount64(value uint64) int {

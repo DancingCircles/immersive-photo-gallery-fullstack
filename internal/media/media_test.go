@@ -6,6 +6,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 )
 
@@ -36,6 +37,12 @@ func TestInspectAndCreateDerivatives(t *testing.T) {
 	}
 	if first.SHA256 != second.SHA256 || first.PerceptualHash != second.PerceptualHash {
 		t.Fatal("hashes are not deterministic")
+	}
+	if len(first.PerceptualHash) != 16 {
+		t.Fatalf("perceptual hash = %q, want 16 hexadecimal digits", first.PerceptualHash)
+	}
+	if _, err := strconv.ParseUint(first.PerceptualHash, 16, 64); err != nil {
+		t.Fatalf("perceptual hash = %q, want raw hexadecimal: %v", first.PerceptualHash, err)
 	}
 	items, err := CreateDerivatives(source, filepath.Join(dir, "output"))
 	if err != nil {

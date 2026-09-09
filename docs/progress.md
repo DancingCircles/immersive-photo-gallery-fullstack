@@ -1,6 +1,6 @@
 # Backend Delivery Progress
 
-Last updated: 2026-09-08
+Last updated: 2026-09-09
 
 ## Status legend
 
@@ -33,14 +33,14 @@ Last updated: 2026-09-08
 
 ## V2: Ingestion
 
-- [ ] Write a dedicated implementation plan.
-- [ ] Implement Wikimedia Commons source adapter.
-- [ ] Implement manual import adapter.
-- [ ] Implement provenance and license gates.
-- [ ] Implement temporary media download and inspection.
-- [ ] Implement SHA-256 and perceptual-hash deduplication.
-- [ ] Implement S3-compatible original and derivative storage.
-- [ ] Implement rejection audit and retry policy.
+- [x] Write a dedicated implementation plan.
+- [x] Implement Wikimedia Commons source adapter.
+- [x] Implement manual import adapter.
+- [x] Implement provenance and license gates.
+- [x] Implement temporary media download and inspection.
+- [x] Implement SHA-256 and perceptual-hash deduplication.
+- [x] Implement S3-compatible original and derivative storage.
+- [x] Implement rejection audit and retry policy.
 
 ## V3: AI enrichment
 

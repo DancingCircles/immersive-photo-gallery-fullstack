@@ -33,3 +33,5 @@ go run ./cmd/owner rejections inspect --limit 20
 ```
 
 Local MinIO is exposed at `http://localhost:9001`. Its development-only credentials and bucket name are listed in `.env.example`; replace them outside local development. The `owner` binary is included in the container image for controlled environments, but manual file imports require a worker that can read the referenced local path.
+
+If the default local ports are occupied, set `POSTGRES_PORT`, `API_PORT`, `MINIO_API_PORT`, and `MINIO_CONSOLE_PORT` before running Compose. Container-to-container connections remain unchanged; host-side commands must use the selected PostgreSQL and MinIO ports.

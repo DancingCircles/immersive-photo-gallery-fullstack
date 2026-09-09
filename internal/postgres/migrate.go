@@ -11,8 +11,20 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+const migrationLockID int64 = 794003916
+
 // Migrate applies each embedded SQL migration once, in lexical version order.
 func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
+	lock, err := pool.Acquire(ctx)
+	if err != nil {
+		return fmt.Errorf("postgres: acquire migration lock connection: %w", err)
+	}
+	defer lock.Release()
+	if _, err := lock.Exec(ctx, "SELECT pg_advisory_lock($1)", migrationLockID); err != nil {
+		return fmt.Errorf("postgres: acquire migration lock: %w", err)
+	}
+	defer func() { _, _ = lock.Exec(context.Background(), "SELECT pg_advisory_unlock($1)", migrationLockID) }()
+
 	if _, err := pool.Exec(ctx, `
 		CREATE TABLE IF NOT EXISTS schema_migrations (
 			version TEXT PRIMARY KEY,
