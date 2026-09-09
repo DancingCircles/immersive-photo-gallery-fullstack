@@ -147,6 +147,58 @@ func TestIngestionRepositoryUpsertsEnqueuesClaimsAndRejects(t *testing.T) {
 	}
 }
 
+func TestIngestionRepositoryRecoversExpiredLeaseAndPersistsRetry(t *testing.T) {
+	databaseURL := os.Getenv("TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("TEST_DATABASE_URL is not configured")
+	}
+	ctx := context.Background()
+	pool, err := postgres.Open(ctx, databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	if err := postgres.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, "TRUNCATE rejection_records, ingestion_jobs, source_items CASCADE"); err != nil {
+		t.Fatal(err)
+	}
+	r := postgres.NewIngestionRepository(pool)
+	s, err := r.UpsertSource(ctx, ingestion.SourceRecord{Provider: "test", ExternalID: "expired", SourceURL: "https://example.test/s", MediaURL: "https://example.test/i", CreatorName: "C", LicenseName: "CC BY", LicenseURL: "https://example.test/l"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	j, err := r.Enqueue(ctx, s.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, "UPDATE ingestion_jobs SET state='claimed', lease_until=now()-interval '1 minute' WHERE id=$1", j.ID); err != nil {
+		t.Fatal(err)
+	}
+	claimed, err := r.Claim(ctx, "worker", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if claimed.AttemptCount != 1 || claimed.LeaseOwner != "worker" {
+		t.Fatalf("claimed=%+v", claimed)
+	}
+	next := time.Now().Add(5 * time.Minute).UTC()
+	claimed.State = ingestion.Queued
+	claimed.NextAttemptAt = next
+	if err := r.Retry(ctx, claimed, fmt.Errorf("temporary")); err != nil {
+		t.Fatal(err)
+	}
+	var state string
+	var at time.Time
+	if err := pool.QueryRow(ctx, "SELECT state,next_attempt_at FROM ingestion_jobs WHERE id=$1", j.ID).Scan(&state, &at); err != nil {
+		t.Fatal(err)
+	}
+	if state != "queued" || at.Before(next.Add(-time.Second)) {
+		t.Fatalf("retry state=%s at=%s", state, at)
+	}
+}
+
 func TestIngestionMigrationPreservesV1Content(t *testing.T) {
 	databaseURL := os.Getenv("TEST_DATABASE_URL")
 	if databaseURL == "" {
