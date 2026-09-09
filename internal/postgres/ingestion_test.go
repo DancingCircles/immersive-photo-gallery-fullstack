@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/DancingCircles/immersive-photo-gallery-api/internal/ingestion"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/postgres"
 	"github.com/DancingCircles/immersive-photo-gallery-api/migrations"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -83,6 +84,66 @@ func TestIngestionMigrationSchema(t *testing.T) {
 
 	for _, column := range []string{"source_item_id", "object_key", "sha256", "perceptual_hash", "byte_size", "processing_version"} {
 		assertColumn(t, ctx, pool, "work_assets", column)
+	}
+}
+
+func TestIngestionRepositoryUpsertsEnqueuesClaimsAndRejects(t *testing.T) {
+	databaseURL := os.Getenv("TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("TEST_DATABASE_URL is not configured")
+	}
+	ctx := context.Background()
+	pool, err := postgres.Open(ctx, databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	if err := postgres.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, "TRUNCATE rejection_records, ingestion_jobs, source_items CASCADE"); err != nil {
+		t.Fatal(err)
+	}
+	repository := postgres.NewIngestionRepository(pool)
+	source := ingestion.SourceRecord{Provider: "test", ExternalID: "source-1", SourceURL: "https://example.test/source", MediaURL: "https://example.test/image.jpg", CreatorName: "Creator", LicenseName: "CC BY", LicenseURL: "https://creativecommons.org/licenses/by/4.0/"}
+	first, err := repository.UpsertSource(ctx, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := repository.UpsertSource(ctx, source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.ID != second.ID {
+		t.Fatalf("upsert IDs = %q, %q", first.ID, second.ID)
+	}
+	job, err := repository.Enqueue(ctx, first.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := repository.Enqueue(ctx, first.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if job.ID != again.ID {
+		t.Fatalf("enqueue IDs = %q, %q", job.ID, again.ID)
+	}
+	claimed, err := repository.Claim(ctx, "test-worker", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if claimed.ID != job.ID || claimed.State != ingestion.Claimed || claimed.AttemptCount != 1 {
+		t.Fatalf("claimed = %+v", claimed)
+	}
+	if err := repository.Reject(ctx, ingestion.Rejection{JobID: claimed.ID, SourceID: claimed.SourceID, State: ingestion.Rejected, ReasonCode: "TEST", AttemptCount: claimed.AttemptCount}); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM rejection_records WHERE source_item_id=$1", first.ID).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 1 {
+		t.Fatalf("rejections=%d", count)
 	}
 }
 
