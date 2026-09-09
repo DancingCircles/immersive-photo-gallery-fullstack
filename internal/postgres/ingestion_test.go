@@ -338,21 +338,33 @@ func TestIngestionRepositoryFindsExactAssetHash(t *testing.T) {
 		t.Fatal(err)
 	}
 	publicID := fmt.Sprintf("hash-%d", time.Now().UnixNano())
+	sha := fmt.Sprintf("known-sha-%d", time.Now().UnixNano())
 	var workID string
 	if err := pool.QueryRow(ctx, `INSERT INTO works (public_id,title,photographer_name) VALUES ($1,'hash','creator') RETURNING id`, publicID).Scan(&workID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `INSERT INTO work_assets (work_id,kind,url,width,height,format,sha256) VALUES ($1,'original','https://example.test/o',1,1,'jpg','known-sha')`, workID); err != nil {
+	if _, err := pool.Exec(ctx, `INSERT INTO work_assets (work_id,kind,url,width,height,format,sha256,perceptual_hash) VALUES ($1,'original','https://example.test/o',1,1,'jpg',$2,'abcdef')`, workID, sha); err != nil {
 		t.Fatal(err)
 	}
 	r := postgres.NewIngestionRepository(pool)
-	found, err := r.HasExactSHA256(ctx, "known-sha")
+	found, err := r.HasExactSHA256(ctx, sha)
 	if err != nil || !found {
 		t.Fatalf("known hash = %v,%v", found, err)
 	}
 	found, err = r.HasExactSHA256(ctx, "missing")
 	if err != nil || found {
 		t.Fatalf("missing hash = %v,%v", found, err)
+	}
+	hashes, err := r.PerceptualHashes(ctx)
+	if err != nil {
+		t.Fatalf("PerceptualHashes: %v", err)
+	}
+	foundHash := false
+	for _, hash := range hashes {
+		foundHash = foundHash || hash == "abcdef"
+	}
+	if !foundHash {
+		t.Fatalf("perceptual hashes = %v, want abcdef", hashes)
 	}
 }
 

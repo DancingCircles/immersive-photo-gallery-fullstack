@@ -1,0 +1,83 @@
+package ingestion
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"testing"
+)
+
+func TestHTTPDownloaderWritesResponseToWorkspace(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("User-Agent") == "" {
+			t.Error("downloader omitted User-Agent")
+		}
+		_, _ = w.Write([]byte("image-bytes"))
+	}))
+	defer server.Close()
+
+	downloader := NewHTTPDownloader(server.Client())
+	path, err := downloader.Download(context.Background(), SourceRecord{MediaURL: server.URL + "/image.jpg"}, t.TempDir())
+	if err != nil {
+		t.Fatalf("Download: %v", err)
+	}
+	contents, err := os.ReadFile(path)
+	if err != nil || string(contents) != "image-bytes" {
+		t.Fatalf("downloaded contents = %q, error = %v", contents, err)
+	}
+}
+
+func TestHTTPDownloaderPreservesRetryableHTTPStatus(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "busy", http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+
+	_, err := NewHTTPDownloader(server.Client()).Download(context.Background(), SourceRecord{MediaURL: server.URL}, t.TempDir())
+	var status *HTTPError
+	if !errors.As(err, &status) || status.StatusCode != http.StatusServiceUnavailable || !IsRetryable(err) {
+		t.Fatalf("Download() error = %v, want retryable HTTP 503", err)
+	}
+}
+
+func TestDatabaseDeduplicatorRejectsExactAndPerceptualDuplicates(t *testing.T) {
+	for name, repository := range map[string]hashLookup{
+		"exact":      {exact: true},
+		"perceptual": {perceptual: []string{"0000000000000001"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			deduplicator, err := NewDatabaseDeduplicator(&repository, 4)
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = deduplicator.Check(context.Background(), InspectedMedia{SHA256: "sha", PerceptualHash: "0000000000000000"})
+			if name == "exact" && !errors.Is(err, ErrExactDuplicate) {
+				t.Fatalf("Check() error = %v, want exact duplicate", err)
+			}
+			if name == "perceptual" && !errors.Is(err, ErrPerceptualDuplicate) {
+				t.Fatalf("Check() error = %v, want perceptual duplicate", err)
+			}
+		})
+	}
+}
+
+func TestDatabaseDeduplicatorAllowsDistinctMedia(t *testing.T) {
+	repository := hashLookup{perceptual: []string{"ffffffffffffffff"}}
+	deduplicator, err := NewDatabaseDeduplicator(&repository, 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := deduplicator.Check(context.Background(), InspectedMedia{SHA256: "new", PerceptualHash: "0000000000000000"}); err != nil {
+		t.Fatalf("Check() error = %v", err)
+	}
+}
+
+type hashLookup struct {
+	exact      bool
+	perceptual []string
+}
+
+func (r *hashLookup) HasExactSHA256(context.Context, string) (bool, error) { return r.exact, nil }
+func (r *hashLookup) PerceptualHashes(context.Context) ([]string, error)   { return r.perceptual, nil }

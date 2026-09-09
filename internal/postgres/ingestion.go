@@ -50,6 +50,28 @@ func (r *IngestionRepository) HasExactSHA256(ctx context.Context, sha256 string)
 	return exists, nil
 }
 
+// PerceptualHashes returns accepted original-image hashes for the V2 near-
+// duplicate check. The comparison itself stays in the ingestion domain.
+func (r *IngestionRepository) PerceptualHashes(ctx context.Context) ([]string, error) {
+	rows, err := r.pool.Query(ctx, `SELECT perceptual_hash FROM work_assets WHERE kind='original' AND perceptual_hash IS NOT NULL`)
+	if err != nil {
+		return nil, fmt.Errorf("postgres: perceptual hash lookup: %w", err)
+	}
+	defer rows.Close()
+	hashes := make([]string, 0)
+	for rows.Next() {
+		var hash string
+		if err := rows.Scan(&hash); err != nil {
+			return nil, fmt.Errorf("postgres: scan perceptual hash: %w", err)
+		}
+		hashes = append(hashes, hash)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("postgres: iterate perceptual hashes: %w", err)
+	}
+	return hashes, nil
+}
+
 func (r *IngestionRepository) Claim(ctx context.Context, owner string, lease time.Duration) (ingestion.Job, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {

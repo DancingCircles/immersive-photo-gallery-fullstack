@@ -1,0 +1,145 @@
+package ingestion
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/DancingCircles/immersive-photo-gallery-api/internal/media"
+)
+
+const DefaultPerceptualDistance = 5
+
+// HTTPDownloader stores a single media response inside the caller's temporary
+// workspace. Workspace cleanup remains owned by Service.
+type HTTPDownloader struct{ client *http.Client }
+
+func NewHTTPDownloader(client *http.Client) *HTTPDownloader {
+	if client == nil {
+		client = &http.Client{Timeout: 30 * time.Second}
+	}
+	return &HTTPDownloader{client: client}
+}
+
+func (d *HTTPDownloader) Download(ctx context.Context, source SourceRecord, destinationDir string) (string, error) {
+	parsed, err := url.Parse(source.MediaURL)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return "", fmt.Errorf("ingestion: invalid media URL")
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, parsed.String(), nil)
+	if err != nil {
+		return "", fmt.Errorf("ingestion: create media request: %w", err)
+	}
+	request.Header.Set("User-Agent", "immersive-photo-gallery-ingestion/1.0")
+	response, err := d.client.Do(request)
+	if err != nil {
+		return "", fmt.Errorf("ingestion: download media: %w", err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
+		return "", &HTTPError{StatusCode: response.StatusCode, Err: fmt.Errorf("media response status %s", response.Status)}
+	}
+
+	extension := filepath.Ext(parsed.Path)
+	if extension == "" || len(extension) > 10 {
+		extension = ".download"
+	}
+	file, err := os.CreateTemp(destinationDir, "media-*"+extension)
+	if err != nil {
+		return "", fmt.Errorf("ingestion: create temporary media: %w", err)
+	}
+	path := file.Name()
+	defer func() {
+		_ = file.Close()
+	}()
+	if err := file.Chmod(0o600); err != nil {
+		_ = os.Remove(path)
+		return "", fmt.Errorf("ingestion: protect temporary media: %w", err)
+	}
+	if _, err := io.Copy(file, response.Body); err != nil {
+		_ = os.Remove(path)
+		return "", fmt.Errorf("ingestion: write downloaded media: %w", err)
+	}
+	if err := file.Close(); err != nil {
+		_ = os.Remove(path)
+		return "", fmt.Errorf("ingestion: close downloaded media: %w", err)
+	}
+	return path, nil
+}
+
+// MediaInspector adapts the deterministic media package to the pipeline.
+type MediaInspector struct{}
+
+func (MediaInspector) Inspect(ctx context.Context, path string) (InspectedMedia, error) {
+	if err := ctx.Err(); err != nil {
+		return InspectedMedia{}, err
+	}
+	inspection, err := media.Inspect(path)
+	if err != nil {
+		return InspectedMedia{}, err
+	}
+	return InspectedMedia{TempPath: path, ContentType: inspection.ContentType, Extension: inspection.Extension, SHA256: inspection.SHA256, PerceptualHash: inspection.PerceptualHash, Width: inspection.Width, Height: inspection.Height, ByteSize: inspection.ByteSize, ProcessingVersion: "v1"}, nil
+}
+
+type hashRepository interface {
+	HasExactSHA256(context.Context, string) (bool, error)
+	PerceptualHashes(context.Context) ([]string, error)
+}
+
+// DatabaseDeduplicator applies exact matching before perceptual matching so
+// a binary duplicate is always reported with the more specific reason.
+type DatabaseDeduplicator struct {
+	repository hashRepository
+	threshold  int
+}
+
+func NewDatabaseDeduplicator(repository hashRepository, threshold int) (*DatabaseDeduplicator, error) {
+	if repository == nil || threshold < 0 || threshold > 64 {
+		return nil, fmt.Errorf("ingestion: invalid duplicate checker")
+	}
+	return &DatabaseDeduplicator{repository: repository, threshold: threshold}, nil
+}
+
+func (d *DatabaseDeduplicator) Check(ctx context.Context, inspected InspectedMedia) error {
+	found, err := d.repository.HasExactSHA256(ctx, inspected.SHA256)
+	if err != nil {
+		return fmt.Errorf("ingestion: exact duplicate lookup: %w", err)
+	}
+	if found {
+		return ErrExactDuplicate
+	}
+	candidate, err := strconv.ParseUint(strings.TrimSpace(inspected.PerceptualHash), 16, 64)
+	if err != nil {
+		return fmt.Errorf("ingestion: parse perceptual hash: %w", err)
+	}
+	existing, err := d.repository.PerceptualHashes(ctx)
+	if err != nil {
+		return fmt.Errorf("ingestion: perceptual duplicate lookup: %w", err)
+	}
+	for _, hash := range existing {
+		other, err := strconv.ParseUint(strings.TrimSpace(hash), 16, 64)
+		if err != nil {
+			return fmt.Errorf("ingestion: parse stored perceptual hash: %w", err)
+		}
+		if bitsOnesCount64(candidate^other) <= d.threshold {
+			return ErrPerceptualDuplicate
+		}
+	}
+	return nil
+}
+
+func bitsOnesCount64(value uint64) int {
+	count := 0
+	for value != 0 {
+		value &= value - 1
+		count++
+	}
+	return count
+}
