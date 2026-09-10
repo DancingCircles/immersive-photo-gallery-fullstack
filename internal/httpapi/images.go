@@ -21,6 +21,7 @@ func workImageHandler(source ImageSource) http.HandlerFunc {
 			return
 		}
 		defer body.Close()
+		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Content-Type", object.ContentType)
 		w.Header().Set("Cache-Control", "public, max-age=86400")
 		if object.Size > 0 {

@@ -40,7 +40,7 @@ func TestRouterServesOnlyPublishedDisplayImageAndReturnsPublicImageURL(t *testin
 	}
 	image := httptest.NewRecorder()
 	router.ServeHTTP(image, httptest.NewRequest(http.MethodGet, "/v1/works/work-1/image", nil))
-	if image.Code != http.StatusOK || image.Header().Get("Content-Type") != "image/webp" || image.Body.String() != "display-bytes" {
+	if image.Code != http.StatusOK || image.Header().Get("Content-Type") != "image/webp" || image.Header().Get("Access-Control-Allow-Origin") != "*" || image.Body.String() != "display-bytes" {
 		t.Fatalf("image = %d/%q/%q", image.Code, image.Header().Get("Content-Type"), image.Body.String())
 	}
 }

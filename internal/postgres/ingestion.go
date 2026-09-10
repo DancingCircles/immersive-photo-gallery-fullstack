@@ -154,6 +154,9 @@ func (r *IngestionRepository) Complete(ctx context.Context, result ingestion.Job
 			return fmt.Errorf("postgres: create %s asset: %w", object.Kind, err)
 		}
 	}
+	if _, err = tx.Exec(ctx, `INSERT INTO work_analyses (work_id,quality_score,confidence,rubric_version,provider) VALUES ($1,0,0,'analysis-disabled-v1','none')`, result.WorkID); err != nil {
+		return fmt.Errorf("postgres: create baseline analysis: %w", err)
+	}
 	if _, err = tx.Exec(ctx, `UPDATE source_items SET state='completed' WHERE id=$1`, sourceID); err != nil {
 		return fmt.Errorf("postgres: complete source: %w", err)
 	}

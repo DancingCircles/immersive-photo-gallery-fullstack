@@ -283,6 +283,9 @@ func cleanupPipelineData(t *testing.T, ctx context.Context, pool *pgxpool.Pool, 
 		return
 	}
 	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `DELETE FROM work_analyses WHERE work_id IN (SELECT work_id FROM work_assets WHERE source_item_id=$1)`, sourceID); err != nil {
+		t.Logf("remove analyses: %v", err)
+	}
 	if _, err := tx.Exec(ctx, `DELETE FROM work_attributions WHERE work_id IN (SELECT work_id FROM work_assets WHERE source_item_id=$1)`, sourceID); err != nil {
 		t.Logf("remove attributions: %v", err)
 	}

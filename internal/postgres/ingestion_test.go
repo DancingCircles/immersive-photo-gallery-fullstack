@@ -233,6 +233,7 @@ func TestIngestionRepositoryCompletesJobWithDraftWorkAndAssets(t *testing.T) {
 	}
 	workID := uuid.NewString()
 	t.Cleanup(func() {
+		_, _ = pool.Exec(ctx, "DELETE FROM work_analyses WHERE work_id=$1", workID)
 		_, _ = pool.Exec(ctx, "DELETE FROM work_assets WHERE work_id=$1", workID)
 		_, _ = pool.Exec(ctx, "DELETE FROM work_attributions WHERE work_id=$1", workID)
 		_, _ = pool.Exec(ctx, "DELETE FROM works WHERE id=$1", workID)
@@ -249,6 +250,8 @@ func TestIngestionRepositoryCompletesJobWithDraftWorkAndAssets(t *testing.T) {
 	}
 	var jobState, sourceState string
 	var assetCount, attributionCount int
+	var qualityScore float64
+	var rubricVersion string
 	if err := pool.QueryRow(ctx, "SELECT state FROM ingestion_jobs WHERE id=$1", job.ID).Scan(&jobState); err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +264,10 @@ func TestIngestionRepositoryCompletesJobWithDraftWorkAndAssets(t *testing.T) {
 	if err := pool.QueryRow(ctx, "SELECT count(*) FROM work_attributions WHERE work_id=$1", workID).Scan(&attributionCount); err != nil {
 		t.Fatal(err)
 	}
-	if jobState != "completed" || sourceState != "completed" || assetCount != 3 || attributionCount != 1 {
+	if err := pool.QueryRow(ctx, "SELECT quality_score,rubric_version FROM work_analyses WHERE work_id=$1", workID).Scan(&qualityScore, &rubricVersion); err != nil {
+		t.Fatal(err)
+	}
+	if jobState != "completed" || sourceState != "completed" || assetCount != 3 || attributionCount != 1 || qualityScore != 0 || rubricVersion != "analysis-disabled-v1" {
 		t.Fatalf("completion state job=%q source=%q assets=%d attribution=%d", jobState, sourceState, assetCount, attributionCount)
 	}
 }
