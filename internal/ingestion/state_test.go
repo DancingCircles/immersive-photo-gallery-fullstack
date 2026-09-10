@@ -3,6 +3,7 @@ package ingestion
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/url"
 	"testing"
@@ -120,6 +121,7 @@ func TestRetryClassifiesOnlyTemporaryFailures(t *testing.T) {
 	timeout := &url.Error{Op: "Get", URL: "https://example.test/media", Err: &net.DNSError{IsTimeout: true}}
 	for name, err := range map[string]error{
 		"HTTP timeout": timeout,
+		"download deadline": fmt.Errorf("copy response body: %w", context.DeadlineExceeded),
 		"HTTP 429":     &HTTPError{StatusCode: 429},
 		"HTTP 503":     &HTTPError{StatusCode: 503},
 		"object store": temporaryTestError{},

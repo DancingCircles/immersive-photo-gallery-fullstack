@@ -121,11 +121,14 @@ func ScheduleRetry(job Job, now time.Time, policy RetryPolicy) (Job, error) {
 }
 
 // IsRetryable accepts only HTTP timeout/rate-limit/server failures and errors
-// explicitly marked as temporary by an object-store adapter. Context
-// cancellation is never retried.
+// explicitly marked as temporary by an object-store adapter. Explicit context
+// cancellation is never retried, while download deadlines are retried.
 func IsRetryable(err error) bool {
 	if err == nil || errors.Is(err, context.Canceled) {
 		return false
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return true
 	}
 
 	var httpErr *HTTPError

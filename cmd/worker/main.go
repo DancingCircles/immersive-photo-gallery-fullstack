@@ -4,13 +4,17 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
+	"github.com/DancingCircles/immersive-photo-gallery-api/internal/analysis"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/config"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/ingestion"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/postgres"
+	"github.com/DancingCircles/immersive-photo-gallery-api/internal/recommendation"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/storage"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/worker"
 )
@@ -58,7 +62,29 @@ func main() {
 		logger.Error("retry policy configuration failed", "error", err)
 		os.Exit(1)
 	}
-	processor, err := ingestion.NewService(ingestion.ServiceConfig{TempDir: cfg.Ingestion.TempDir, RetryPolicy: policy}, ingestion.NewHTTPDownloader(nil), ingestion.MediaInspector{}, deduplicator, mediaStore, repository)
+	var analyzer ingestion.CompletionAnalyzer
+	var analysisWorkflow *analysis.Workflow
+	var analysisRepository *postgres.AnalysisRepository
+	if cfg.Enrichment.Enabled {
+		qwen, err := analysis.NewQwenClient(cfg.Enrichment.QwenBaseURL, cfg.Enrichment.QwenAPIKey, cfg.Enrichment.QwenVisionModel, &http.Client{Timeout: cfg.Enrichment.QwenTimeout})
+		if err != nil {
+			logger.Error("Qwen configuration failed", "error", err)
+			os.Exit(1)
+		}
+		analysisRepository = postgres.NewAnalysisRepository(pool, cfg.Enrichment.QwenVisionModel)
+		analysisService, err := analysis.NewService(qwen, analysisRepository)
+		if err != nil {
+			logger.Error("analysis service configuration failed", "error", err)
+			os.Exit(1)
+		}
+		analysisWorkflow, err = analysis.NewWorkflow(objects, analysisService, analysisRepository)
+		if err != nil {
+			logger.Error("analysis workflow configuration failed", "error", err)
+			os.Exit(1)
+		}
+		analyzer = analysisWorkflow
+	}
+	processor, err := ingestion.NewService(ingestion.ServiceConfig{TempDir: cfg.Ingestion.TempDir, RetryPolicy: policy, Analyzer: analyzer}, ingestion.NewHTTPDownloader(nil), ingestion.MediaInspector{}, deduplicator, mediaStore, repository)
 	if err != nil {
 		logger.Error("ingestion service configuration failed", "error", err)
 		os.Exit(1)
@@ -66,10 +92,29 @@ func main() {
 	runner := worker.NewRunner(repository, processor, cfg.WorkerConcurrency, logger)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if analysisWorkflow != nil {
+		go retryAnalyses(ctx, analysisWorkflow, analysisRepository, logger)
+	}
+	go recommendation.Run(ctx, recommendation.NewService(postgres.NewRecommendationRepository(pool)), logger)
 
 	if err := runner.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
 		logger.Error("worker stopped unexpectedly", "error", err)
 		os.Exit(1)
+	}
+}
+
+func retryAnalyses(ctx context.Context, workflow *analysis.Workflow, repository *postgres.AnalysisRepository, logger *slog.Logger) {
+	ticker := time.NewTicker(5 * time.Minute)
+	defer ticker.Stop()
+	for {
+		if err := workflow.RetryPending(ctx, repository, 8); err != nil && ctx.Err() == nil {
+			logger.Error("retry pending analyses", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
 	}
 }
 

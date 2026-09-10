@@ -61,6 +61,21 @@ func TestWikimediaAdapterRetainsMissingLicenseForRejection(t *testing.T) {
 	}
 }
 
+func TestWikimediaAdapterAcceptsNumericExtensionMetadata(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"query":{"pages":{"1":{"pageid":1,"imageinfo":[{"url":"https://upload.example/a.jpg","descriptionurl":"https://commons.example/a","extmetadata":{"Artist":{"value":"A"},"LicenseShortName":{"value":"CC BY"},"LicenseUrl":{"value":"https://creativecommons.org/licenses/by/4.0/"},"CommonsMetadataExtension":{"value":1}}}]}}}}`))
+	}))
+	defer server.Close()
+	adapter, err := NewWikimediaAdapter(server.URL, server.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := adapter.List(context.Background(), Query{Term: "numeric"})
+	if err != nil || len(page.Records) != 1 {
+		t.Fatalf("List = %+v, %v", page, err)
+	}
+}
+
 func TestWikimediaAdapterClassifiesRateLimit(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, "slow down", http.StatusTooManyRequests)

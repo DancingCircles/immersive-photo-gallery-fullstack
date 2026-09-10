@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/content"
+	"github.com/DancingCircles/immersive-photo-gallery-api/internal/storage"
 )
 
 func TestHealthAndReadiness(t *testing.T) {
@@ -24,6 +26,22 @@ func TestHealthAndReadiness(t *testing.T) {
 		if response.Header().Get("X-Request-ID") == "" {
 			t.Fatalf("%s did not include request ID", path)
 		}
+	}
+}
+
+func TestRouterServesOnlyPublishedDisplayImageAndReturnsPublicImageURL(t *testing.T) {
+	service := content.NewService(&imageRepository{})
+	router := NewRouterWithImages(service, fakeImageSource{}, func(context.Context) error { return nil }, slog.Default())
+
+	works := httptest.NewRecorder()
+	router.ServeHTTP(works, httptest.NewRequest(http.MethodGet, "/v1/works", nil))
+	if works.Code != http.StatusOK || !strings.Contains(works.Body.String(), `"url":"/v1/works/work-1/image"`) {
+		t.Fatalf("works = %d/%s", works.Code, works.Body.String())
+	}
+	image := httptest.NewRecorder()
+	router.ServeHTTP(image, httptest.NewRequest(http.MethodGet, "/v1/works/work-1/image", nil))
+	if image.Code != http.StatusOK || image.Header().Get("Content-Type") != "image/webp" || image.Body.String() != "display-bytes" {
+		t.Fatalf("image = %d/%q/%q", image.Code, image.Header().Get("Content-Type"), image.Body.String())
 	}
 }
 
@@ -62,4 +80,16 @@ func (routerRepository) GetRecommendation(context.Context, string) (content.Reco
 }
 func (routerRepository) GetCurrentRecommendation(context.Context) (content.Recommendation, error) {
 	return content.Recommendation{}, content.ErrRecommendationUnavailable
+}
+
+type imageRepository struct{ routerRepository }
+
+func (imageRepository) ListWorks(context.Context, content.WorkFilters) (content.CursorPage[content.WorkSummary], error) {
+	return content.CursorPage[content.WorkSummary]{Items: []content.WorkSummary{{ID: "work-1", Image: content.ImageAsset{URL: "derivatives/private.webp"}}}}, nil
+}
+
+type fakeImageSource struct{}
+
+func (fakeImageSource) OpenPublishedDisplay(context.Context, string) (io.ReadCloser, storage.Object, error) {
+	return io.NopCloser(strings.NewReader("display-bytes")), storage.Object{ContentType: "image/webp", Size: 13}, nil
 }

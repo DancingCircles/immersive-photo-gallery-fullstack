@@ -228,6 +228,33 @@ func TestProcessCompletionIsPersistableImmutableSnapshot(t *testing.T) {
 	}
 }
 
+func TestProcessStartsAnalysisAfterSuccessfulIngestionAndKeepsWorkOnFailure(t *testing.T) {
+	analyzer := &recordingAnalyzer{err: errors.New("qwen unavailable")}
+	store := &recordingStore{result: StoreResult{Media: ProcessedMedia{Objects: []MediaObject{
+		{Kind: "original", ObjectKey: "originals/work/image.jpg", ContentType: "image/jpeg"},
+		{Kind: "thumbnail", ObjectKey: "thumb.webp"}, {Kind: "display", ObjectKey: "display.webp"},
+	}}}}
+	service := newTestService(t, &recordingDownloader{t: t}, &recordingInspector{}, &recordingDeduplicator{}, store, &recordingRepository{}, nil)
+	service.analyzer = analyzer
+
+	if err := service.Process(context.Background(), claimedJob()); err != nil {
+		t.Fatalf("Process() error = %v, want completed ingestion", err)
+	}
+	if analyzer.workID == "" || analyzer.objectKey != "originals/work/image.jpg" {
+		t.Fatalf("analysis call = %+v", analyzer)
+	}
+}
+
+type recordingAnalyzer struct {
+	workID, objectKey, contentType string
+	err                            error
+}
+
+func (a *recordingAnalyzer) AnalyzeStored(_ context.Context, workID, objectKey, contentType string) error {
+	a.workID, a.objectKey, a.contentType = workID, objectKey, contentType
+	return a.err
+}
+
 func claimedJob() Job {
 	return Job{ID: "job-1", SourceID: "source-1", Source: validSource(), State: Claimed, AttemptCount: 1}
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/content"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/httpapi"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/postgres"
+	"github.com/DancingCircles/immersive-photo-gallery-api/internal/storage"
 )
 
 func main() {
@@ -34,7 +35,16 @@ func main() {
 		logger.Error("database migration failed", "error", err)
 		os.Exit(1)
 	}
-	router := httpapi.NewRouter(content.NewService(postgres.NewContentRepository(pool)), pool.Ping, logger)
+	if cfg.Ingestion.MinIOEndpoint == "" {
+		logger.Error("image storage configuration is required for the API")
+		os.Exit(1)
+	}
+	objects, err := storage.NewMinIO(cfg.Ingestion.MinIOEndpoint, cfg.Ingestion.MinIOBucket, cfg.Ingestion.MinIOAccessKey, cfg.Ingestion.MinIOSecretKey, cfg.Ingestion.MinIOUseSSL)
+	if err != nil {
+		logger.Error("object storage configuration failed", "error", err)
+		os.Exit(1)
+	}
+	router := httpapi.NewRouterWithImages(content.NewService(postgres.NewContentRepository(pool)), postgres.NewPublicImageStore(pool, objects), pool.Ping, logger)
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
 		Handler:           router,

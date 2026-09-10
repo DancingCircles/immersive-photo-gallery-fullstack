@@ -63,7 +63,7 @@ func (s *Service) validRecommendation(_ context.Context, fetch func() (Recommend
 	if err != nil {
 		return Recommendation{}, err
 	}
-	if len(recommendation.Items) != 12 {
+	if len(recommendation.Items) > 12 {
 		return Recommendation{}, ErrInvalidRecommendation
 	}
 	return recommendation, nil

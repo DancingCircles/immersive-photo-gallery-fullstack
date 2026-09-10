@@ -23,7 +23,7 @@ type HTTPDownloader struct{ client *http.Client }
 
 func NewHTTPDownloader(client *http.Client) *HTTPDownloader {
 	if client == nil {
-		client = &http.Client{Timeout: 30 * time.Second}
+		client = &http.Client{Timeout: 2 * time.Minute}
 	}
 	return &HTTPDownloader{client: client}
 }

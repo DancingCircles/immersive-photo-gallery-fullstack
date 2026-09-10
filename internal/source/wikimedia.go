@@ -105,9 +105,9 @@ func (a *WikimediaAdapter) List(ctx context.Context, query Query) (Page, error) 
 		}
 		record := ingestion.SourceRecord{
 			Provider: "wikimedia", ExternalID: strconv.FormatInt(item.PageID, 10), SourceURL: info.DescriptionURL,
-			MediaURL: info.URL, CreatorName: cleanMetadata(info.ExtMetadata["Artist"].Value),
-			LicenseName: normalizeLicense(info.ExtMetadata["LicenseShortName"].Value), LicenseURL: cleanMetadata(info.ExtMetadata["LicenseUrl"].Value),
-			AttributionText: cleanMetadata(info.ExtMetadata["Credit"].Value), LicenseSnapshot: string(snapshot), RetrievedAt: time.Now().UTC(),
+			MediaURL: info.URL, CreatorName: cleanMetadata(metadataText(info.ExtMetadata["Artist"].Value)),
+			LicenseName: normalizeLicense(metadataText(info.ExtMetadata["LicenseShortName"].Value)), LicenseURL: cleanMetadata(metadataText(info.ExtMetadata["LicenseUrl"].Value)),
+			AttributionText: cleanMetadata(metadataText(info.ExtMetadata["Credit"].Value)), LicenseSnapshot: string(snapshot), RetrievedAt: time.Now().UTC(),
 		}
 		result.Records = append(result.Records, record)
 	}
@@ -135,7 +135,21 @@ type wikimediaImageInfo struct {
 }
 
 type wikimediaMetadataItem struct {
-	Value string `json:"value"`
+	Value json.RawMessage `json:"value"`
+}
+
+// metadataText accepts the real Commons metadata shape, whose extension
+// fields can be strings, numbers, booleans, or null. RawMessage also preserves
+// the original JSON scalar inside the stored license snapshot.
+func metadataText(value json.RawMessage) string {
+	if len(value) == 0 || string(value) == "null" {
+		return ""
+	}
+	var text string
+	if err := json.Unmarshal(value, &text); err == nil {
+		return text
+	}
+	return strings.TrimSpace(string(value))
 }
 
 func cleanMetadata(value string) string {

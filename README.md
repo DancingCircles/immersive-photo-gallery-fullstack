@@ -23,15 +23,15 @@ go run ./cmd/owner --help
 # Query one Wikimedia Commons result page and queue valid or rejectable records.
 go run ./cmd/owner source sync --query "landscape" --limit 10
 
-# Queue a locally owned file with mandatory provenance. Run the worker on the
-# same machine for file imports; a Docker worker cannot access host file paths.
-go run ./cmd/owner import --file .\photo.jpg --source-url "https://example.com/photo" --license "CC BY" --license-url "https://creativecommons.org/licenses/by/4.0/" --creator "Example Creator"
-
 # Requeue a failed job, or inspect compact rejection metadata.
 go run ./cmd/owner jobs retry --id <job-uuid>
 go run ./cmd/owner rejections inspect --limit 20
+
+# After checking the automated analysis, explicitly control public visibility.
+go run ./cmd/owner works publish --id <public-work-id>
+go run ./cmd/owner works unpublish --id <public-work-id>
 ```
 
-Local MinIO is exposed at `http://localhost:9001`. Its development-only credentials and bucket name are listed in `.env.example`; replace them outside local development. The `owner` binary is included in the container image for controlled environments, but manual file imports require a worker that can read the referenced local path.
+To enable automatic Qwen analysis, set `ENRICHMENT_ENABLED=true`, `QWEN_BASE_URL`, `QWEN_API_KEY`, and `QWEN_VISION_MODEL=qwen3-vl-flash` in the worker environment. Keep the key outside Git. Local MinIO is exposed at `http://localhost:9001`; the API returns published display images through `/v1/works/{id}/image`.
 
 If the default local ports are occupied, set `POSTGRES_PORT`, `API_PORT`, `MINIO_API_PORT`, and `MINIO_CONSOLE_PORT` before running Compose. Container-to-container connections remain unchanged; host-side commands must use the selected PostgreSQL and MinIO ports.

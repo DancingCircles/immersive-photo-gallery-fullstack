@@ -3,12 +3,10 @@ package main
 
 import (
 	"context"
-	"crypto/sha256"
 	"flag"
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/config"
@@ -50,10 +48,10 @@ func run(ctx context.Context, args []string, output io.Writer) error {
 			return err
 		}
 		return sourceSync(ctx, repository, adapter, args[1:], output)
-	case "import":
-		return manualImport(ctx, repository, args[1:], output)
 	case "jobs":
 		return retryJob(ctx, repository, args[1:], output)
+	case "works":
+		return setWorkStatus(ctx, repository, args[1:], output)
 	case "rejections":
 		return inspectRejections(ctx, repository, args[1:], output)
 	default:
@@ -64,6 +62,10 @@ func run(ctx context.Context, args []string, output io.Writer) error {
 type queueRepository interface {
 	UpsertSource(context.Context, ingestion.SourceRecord) (ingestion.SourceRecord, error)
 	Enqueue(context.Context, string) (ingestion.Job, error)
+}
+
+type workRepository interface {
+	SetWorkStatus(context.Context, string, string) error
 }
 
 func sourceSync(ctx context.Context, repository queueRepository, adapter source.Adapter, args []string, output io.Writer) error {
@@ -99,46 +101,6 @@ func sourceSync(ctx context.Context, repository queueRepository, adapter source.
 	return nil
 }
 
-func manualImport(ctx context.Context, repository queueRepository, args []string, output io.Writer) error {
-	flags := flag.NewFlagSet("import", flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
-	filePath := flags.String("file", "", "local image file")
-	sourceURL := flags.String("source-url", "", "canonical source page URL")
-	license := flags.String("license", "", "license name")
-	creator := flags.String("creator", "", "creator name")
-	licenseURL := flags.String("license-url", "", "license URL")
-	if err := flags.Parse(args); err != nil {
-		return err
-	}
-	if strings.TrimSpace(*filePath) == "" || strings.TrimSpace(*sourceURL) == "" || strings.TrimSpace(*license) == "" || strings.TrimSpace(*creator) == "" || strings.TrimSpace(*licenseURL) == "" {
-		return fmt.Errorf("usage: owner import --file <path> --source-url <url> --license <name> --license-url <url> --creator <name>")
-	}
-	absolute, err := filepath.Abs(*filePath)
-	if err != nil {
-		return fmt.Errorf("resolve import file: %w", err)
-	}
-	info, err := os.Stat(absolute)
-	if err != nil || info.IsDir() {
-		return fmt.Errorf("import file is not a readable file")
-	}
-	hash, err := hashFile(absolute)
-	if err != nil {
-		return err
-	}
-	mediaURL := "file:///" + strings.ReplaceAll(filepath.ToSlash(absolute), " ", "%20")
-	record := ingestion.SourceRecord{Provider: "owner", ExternalID: hash, SourceURL: *sourceURL, MediaURL: mediaURL, CreatorName: *creator, LicenseName: *license, LicenseURL: *licenseURL, LicenseSnapshot: `{"kind":"owner-import"}`}
-	stored, err := repository.UpsertSource(ctx, record)
-	if err != nil {
-		return err
-	}
-	job, err := repository.Enqueue(ctx, stored.ID)
-	if err != nil {
-		return err
-	}
-	fprintf(output, "queued job=%s source=%s\n", job.ID, stored.ID)
-	return nil
-}
-
 func retryJob(ctx context.Context, repository *postgres.IngestionRepository, args []string, output io.Writer) error {
 	if len(args) == 0 || args[0] != "retry" {
 		return fmt.Errorf("usage: owner jobs retry --id <uuid>")
@@ -156,6 +118,30 @@ func retryJob(ctx context.Context, repository *postgres.IngestionRepository, arg
 		return err
 	}
 	fprintf(output, "requeued job=%s\n", *id)
+	return nil
+}
+
+func setWorkStatus(ctx context.Context, repository workRepository, args []string, output io.Writer) error {
+	if len(args) == 0 || (args[0] != "publish" && args[0] != "unpublish") {
+		return fmt.Errorf("usage: owner works publish|unpublish --id <public-id>")
+	}
+	flags := flag.NewFlagSet("works "+args[0], flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	id := flags.String("id", "", "public work ID")
+	if err := flags.Parse(args[1:]); err != nil {
+		return err
+	}
+	if strings.TrimSpace(*id) == "" {
+		return fmt.Errorf("usage: owner works publish|unpublish --id <public-id>")
+	}
+	status, verb := "published", "published"
+	if args[0] == "unpublish" {
+		status, verb = "draft", "unpublished"
+	}
+	if err := repository.SetWorkStatus(ctx, *id, status); err != nil {
+		return err
+	}
+	fprintf(output, "%s work=%s\n", verb, *id)
 	return nil
 }
 
@@ -179,23 +165,10 @@ func inspectRejections(ctx context.Context, repository *postgres.IngestionReposi
 	return nil
 }
 
-func hashFile(path string) (string, error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return "", fmt.Errorf("open import file: %w", err)
-	}
-	defer file.Close()
-	hash := sha256.New()
-	if _, err := io.Copy(hash, file); err != nil {
-		return "", fmt.Errorf("hash import file: %w", err)
-	}
-	return fmt.Sprintf("%x", hash.Sum(nil)), nil
-}
-
 func printUsage(output io.Writer) {
 	fprintln(output, "owner source sync --query <term> [--limit 10] [--continue <token>]")
-	fprintln(output, "owner import --file <path> --source-url <url> --license <name> --license-url <url> --creator <name>")
 	fprintln(output, "owner jobs retry --id <uuid>")
+	fprintln(output, "owner works publish|unpublish --id <public-id>")
 	fprintln(output, "owner rejections inspect [--limit 20]")
 }
 

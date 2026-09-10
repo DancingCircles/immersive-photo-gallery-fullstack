@@ -8,7 +8,15 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
+
+func TestHTTPDownloaderUsesPracticalDefaultTimeout(t *testing.T) {
+	downloader := NewHTTPDownloader(nil)
+	if downloader.client.Timeout != 2*time.Minute {
+		t.Fatalf("default timeout = %s, want %s", downloader.client.Timeout, 2*time.Minute)
+	}
+}
 
 func TestHTTPDownloaderWritesResponseToWorkspace(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

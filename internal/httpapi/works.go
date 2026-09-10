@@ -3,12 +3,15 @@ package httpapi
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/content"
 )
 
-func worksHandler(service *content.Service) http.HandlerFunc {
+type imageURLFunc func(string) string
+
+func worksHandler(service *content.Service, imageURL imageURLFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		filters, err := parseFilters(r)
 		if err != nil {
@@ -20,11 +23,16 @@ func worksHandler(service *content.Service) http.HandlerFunc {
 			writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "internal server error", requestID(r.Context()))
 			return
 		}
+		if imageURL != nil {
+			for index := range page.Items {
+				page.Items[index].Image.URL = imageURL(page.Items[index].ID)
+			}
+		}
 		writeData(w, http.StatusOK, page)
 	}
 }
 
-func workDetailHandler(service *content.Service) http.HandlerFunc {
+func workDetailHandler(service *content.Service, imageURL imageURLFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		work, err := service.GetWork(r.Context(), r.PathValue("id"))
 		if errors.Is(err, content.ErrRetired) {
@@ -39,9 +47,14 @@ func workDetailHandler(service *content.Service) http.HandlerFunc {
 			writeError(w, http.StatusInternalServerError, "INTERNAL_ERROR", "internal server error", requestID(r.Context()))
 			return
 		}
+		if imageURL != nil {
+			work.Image.URL = imageURL(work.ID)
+		}
 		writeData(w, http.StatusOK, work)
 	}
 }
+
+func publicImageURL(id string) string { return "/v1/works/" + url.PathEscape(id) + "/image" }
 
 func parseFilters(r *http.Request) (content.WorkFilters, error) {
 	query := r.URL.Query()

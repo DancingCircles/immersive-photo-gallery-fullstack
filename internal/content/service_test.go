@@ -66,13 +66,23 @@ func TestServiceGetRecommendationRejectsMalformedDate(t *testing.T) {
 	}
 }
 
-func TestServiceGetRecommendationRequiresTwelveItems(t *testing.T) {
-	service := NewService(&fakeRepository{recommendation: Recommendation{Items: make([]RecommendationItem, 11)}})
+func TestServiceGetRecommendationRejectsMoreThanTwelveItems(t *testing.T) {
+	service := NewService(&fakeRepository{recommendation: Recommendation{Items: make([]RecommendationItem, 13)}})
 
 	_, err := service.GetRecommendation(context.Background(), "2026-09-08")
 
 	if !errors.Is(err, ErrInvalidRecommendation) {
 		t.Fatalf("GetRecommendation() error = %v, want ErrInvalidRecommendation", err)
+	}
+}
+
+func TestServiceGetRecommendationAllowsFewerThanTwelveItems(t *testing.T) {
+	service := NewService(&fakeRepository{recommendation: Recommendation{Items: make([]RecommendationItem, 3)}})
+
+	result, err := service.GetRecommendation(context.Background(), "2026-09-08")
+
+	if err != nil || len(result.Items) != 3 {
+		t.Fatalf("GetRecommendation() = %+v, %v; want 3-item recommendation", result, err)
 	}
 }
 

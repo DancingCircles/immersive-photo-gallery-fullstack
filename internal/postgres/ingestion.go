@@ -217,6 +217,23 @@ func (r *IngestionRepository) RetryJob(ctx context.Context, jobID string) error 
 	return nil
 }
 
+// SetWorkStatus is the explicit owner-controlled publication boundary. Newly
+// ingested works stay drafts until this method is called.
+func (r *IngestionRepository) SetWorkStatus(ctx context.Context, publicID, status string) error {
+	if status != "draft" && status != "published" {
+		return fmt.Errorf("postgres: unsupported work status %q", status)
+	}
+	command, err := r.pool.Exec(ctx, `UPDATE works SET status=$2, published_at=CASE WHEN $2='published' THEN now() ELSE NULL END, updated_at=now()
+		WHERE public_id=$1 AND status IN ('draft','published')`, publicID, status)
+	if err != nil {
+		return fmt.Errorf("postgres: set work status: %w", err)
+	}
+	if command.RowsAffected() != 1 {
+		return fmt.Errorf("postgres: work is not a publishable draft or published work")
+	}
+	return nil
+}
+
 func (r *IngestionRepository) ListRejections(ctx context.Context, limit int) ([]RejectionRecord, error) {
 	if limit < 1 || limit > 100 {
 		return nil, fmt.Errorf("postgres: rejection limit must be between 1 and 100")

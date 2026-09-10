@@ -4,21 +4,41 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
 
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/content"
+	"github.com/DancingCircles/immersive-photo-gallery-api/internal/storage"
 )
+
+type ImageSource interface {
+	OpenPublishedDisplay(context.Context, string) (io.ReadCloser, storage.Object, error)
+}
 
 // NewRouter creates the public API router.
 func NewRouter(service *content.Service, readiness func(context.Context) error, logger *slog.Logger) http.Handler {
+	return newRouter(service, nil, readiness, logger)
+}
+
+// NewRouterWithImages includes safe public display delivery for published works.
+func NewRouterWithImages(service *content.Service, images ImageSource, readiness func(context.Context) error, logger *slog.Logger) http.Handler {
+	return newRouter(service, images, readiness, logger)
+}
+
+func newRouter(service *content.Service, images ImageSource, readiness func(context.Context) error, logger *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthHandler)
 	mux.Handle("GET /readyz", readyHandler(readiness))
-	mux.Handle("GET /v1/works", worksHandler(service))
-	mux.Handle("GET /v1/works/{id}", workDetailHandler(service))
-	mux.Handle("GET /v1/recommendations/current", currentRecommendationHandler(service))
-	mux.Handle("GET /v1/recommendations/{date}", recommendationHandler(service))
+	var imageURL imageURLFunc
+	if images != nil {
+		imageURL = publicImageURL
+		mux.Handle("GET /v1/works/{id}/image", workImageHandler(images))
+	}
+	mux.Handle("GET /v1/works", worksHandler(service, imageURL))
+	mux.Handle("GET /v1/works/{id}", workDetailHandler(service, imageURL))
+	mux.Handle("GET /v1/recommendations/current", currentRecommendationHandler(service, imageURL))
+	mux.Handle("GET /v1/recommendations/{date}", recommendationHandler(service, imageURL))
 	return withMiddleware(mux, logger)
 }
 

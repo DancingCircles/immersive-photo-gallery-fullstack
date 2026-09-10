@@ -32,6 +32,12 @@ type Store interface {
 	Delete(context.Context, []MediaObject) error
 }
 
+// CompletionAnalyzer observes a completed ingestion. It must persist its own
+// failure state; an unavailable model must never undo a safely stored image.
+type CompletionAnalyzer interface {
+	AnalyzeStored(context.Context, string, string, string) error
+}
+
 type WorkspaceManager interface {
 	CreateTemp(root, pattern string) (string, error)
 	RemoveAll(path string) error
@@ -49,6 +55,7 @@ type ServiceConfig struct {
 	RetryPolicy RetryPolicy
 	Workspace   WorkspaceManager
 	NewWorkID   func() string
+	Analyzer    CompletionAnalyzer
 }
 
 type Service struct {
@@ -61,6 +68,7 @@ type Service struct {
 	store        Store
 	repository   JobRepository
 	newWorkID    func() string
+	analyzer     CompletionAnalyzer
 }
 
 func NewService(config ServiceConfig, downloader Downloader, inspector Inspector, deduplicator Deduplicator, store Store, repository JobRepository) (*Service, error) {
@@ -79,7 +87,7 @@ func NewService(config ServiceConfig, downloader Downloader, inspector Inspector
 	if config.NewWorkID == nil {
 		config.NewWorkID = uuid.NewString
 	}
-	return &Service{tempDir: config.TempDir, policy: config.RetryPolicy, workspace: config.Workspace, downloader: downloader, inspector: inspector, deduplicator: deduplicator, store: store, repository: repository, newWorkID: config.NewWorkID}, nil
+	return &Service{tempDir: config.TempDir, policy: config.RetryPolicy, workspace: config.Workspace, downloader: downloader, inspector: inspector, deduplicator: deduplicator, store: store, repository: repository, newWorkID: config.NewWorkID, analyzer: config.Analyzer}, nil
 }
 
 // StoreFailure preserves the objects uploaded by a failed store attempt for
@@ -155,6 +163,17 @@ func (s *Service) Process(ctx context.Context, job Job) (returnedErr error) {
 	result := JobResult{Job: job, Source: job.Source, WorkID: workID, Media: cloneMedia(stored.Media), CompletedAt: time.Now().UTC()}
 	if err := s.repository.Complete(ctx, result); err != nil {
 		return s.handleFailure(ctx, job, errors.Join(err, s.compensate(ctx, stored.CreatedObjects)))
+	}
+	// Completion is durable before analysis starts. Analysis failures are saved
+	// by the analyzer for a later retry and cannot turn the image into a failed
+	// ingestion job.
+	if s.analyzer != nil {
+		for _, object := range stored.Media.Objects {
+			if object.Kind == "original" {
+				_ = s.analyzer.AnalyzeStored(ctx, workID, object.ObjectKey, object.ContentType)
+				break
+			}
+		}
 	}
 	return nil
 }

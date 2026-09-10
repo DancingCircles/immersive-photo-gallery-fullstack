@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -18,7 +16,7 @@ func TestRunHelpDoesNotRequireRuntimeConfiguration(t *testing.T) {
 	if err := run(context.Background(), []string{"--help"}, &output); err != nil {
 		t.Fatalf("run help: %v", err)
 	}
-	if !strings.Contains(output.String(), "owner source sync") || !strings.Contains(output.String(), "owner import") {
+	if !strings.Contains(output.String(), "owner source sync") || !strings.Contains(output.String(), "owner works publish") || strings.Contains(output.String(), "owner import") {
 		t.Fatalf("help output = %q", output.String())
 	}
 }
@@ -45,47 +43,21 @@ func TestSourceSyncEnqueuesEverySourceRecord(t *testing.T) {
 	}
 }
 
-func TestManualImportQueuesCompleteProvenance(t *testing.T) {
-	directory := t.TempDir()
-	path := filepath.Join(directory, "owned image.jpg")
-	if err := os.WriteFile(path, []byte("image bytes"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	repository := &fakeOwnerRepository{}
+func TestWorkStatusPublishesAndUnpublishesByPublicID(t *testing.T) {
+	repository := &fakeWorkRepository{}
 	var output bytes.Buffer
-
-	err := manualImport(context.Background(), repository, []string{
-		"--file", path,
-		"--source-url", "https://example.com/owned-image",
-		"--license", "CC BY",
-		"--license-url", "https://creativecommons.org/licenses/by/4.0/",
-		"--creator", "Example Creator",
-	}, &output)
-	if err != nil {
-		t.Fatalf("manualImport: %v", err)
+	if err := setWorkStatus(context.Background(), repository, []string{"publish", "--id", "work-1"}, &output); err != nil {
+		t.Fatalf("publish: %v", err)
 	}
-	if len(repository.records) != 1 || len(repository.enqueuedSourceIDs) != 1 {
-		t.Fatalf("upserted=%d enqueued=%d, want 1 each", len(repository.records), len(repository.enqueuedSourceIDs))
+	if repository.id != "work-1" || repository.status != "published" || output.String() != "published work=work-1\n" {
+		t.Fatalf("publish = %+v, %q", repository, output.String())
 	}
-	record := repository.records[0]
-	if record.Provider != "owner" || record.ExternalID == "" || record.SourceURL != "https://example.com/owned-image" || record.CreatorName != "Example Creator" || record.LicenseName != "CC BY" || record.LicenseURL == "" || !strings.HasPrefix(record.MediaURL, "file:///") {
-		t.Fatalf("record = %+v", record)
+	output.Reset()
+	if err := setWorkStatus(context.Background(), repository, []string{"unpublish", "--id", "work-1"}, &output); err != nil {
+		t.Fatalf("unpublish: %v", err)
 	}
-	if got := output.String(); got != "queued job=job-1 source=source-1\n" {
-		t.Fatalf("output = %q", got)
-	}
-}
-
-func TestManualImportRejectsMissingProvenance(t *testing.T) {
-	var output bytes.Buffer
-	err := manualImport(context.Background(), &fakeOwnerRepository{}, []string{
-		"--file", "photo.jpg",
-		"--source-url", "https://example.com/photo",
-		"--license", "CC BY",
-		"--creator", "Example Creator",
-	}, &output)
-	if err == nil || !strings.Contains(err.Error(), "usage: owner import") {
-		t.Fatalf("manualImport error = %v, want provenance usage error", err)
+	if repository.status != "draft" || output.String() != "unpublished work=work-1\n" {
+		t.Fatalf("unpublish = %+v, %q", repository, output.String())
 	}
 }
 
@@ -109,4 +81,11 @@ type fakeSourceAdapter struct{ page source.Page }
 
 func (a fakeSourceAdapter) List(context.Context, source.Query) (source.Page, error) {
 	return a.page, nil
+}
+
+type fakeWorkRepository struct{ id, status string }
+
+func (r *fakeWorkRepository) SetWorkStatus(_ context.Context, id, status string) error {
+	r.id, r.status = id, status
+	return nil
 }
