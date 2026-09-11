@@ -45,6 +45,9 @@ type WorkDetail struct {
 	Description          string      `json:"description,omitempty"`
 	LocalizedTitle       string      `json:"localizedTitle,omitempty"`
 	LocalizedDescription string      `json:"localizedDescription,omitempty"`
+	PromptZH             string      `json:"promptZh,omitempty"`
+	PromptEN             string      `json:"promptEn,omitempty"`
+	NegativePrompt       string      `json:"negativePrompt,omitempty"`
 	Attribution          Attribution `json:"attribution"`
 }
 

@@ -56,6 +56,18 @@ func (c *DeepSeekVisionClient) Analyze(ctx context.Context, image Image) (ModelR
 	return result, nil
 }
 
+// GenerateImage sends a structured editorial/prompt request together with the
+// original image. It is kept separate from Analyze so the scoring contract and
+// the editorial contract can evolve independently while sharing one vision
+// transport.
+func (c *DeepSeekVisionClient) GenerateImage(ctx context.Context, prompt string, image Image) (string, error) {
+	raw, err := c.visionJSON(ctx, prompt, image)
+	if err != nil {
+		return "", err
+	}
+	return string(raw), nil
+}
+
 // Curate performs the shortlisting pass before ingestion stores any image.
 func (c *DeepSeekVisionClient) Curate(ctx context.Context, image Image) (CurationResult, error) {
 	raw, err := c.visionJSON(ctx, CurationPrompt(), image)
@@ -118,8 +130,7 @@ func (c *DeepSeekVisionClient) visionJSON(ctx context.Context, prompt string, im
 	return []byte(envelope.Choices[0].Message.Content), nil
 }
 
-// Generate sends text only.  Interpretation deliberately consumes the
-// scorer's evidence instead of attaching the image a second time.
+// Generate sends text only for callers that do not need visual grounding.
 func (c *DeepSeekVisionClient) Generate(ctx context.Context, prompt string) (string, error) {
 	payload := map[string]any{
 		"model": c.model, "thinking": map[string]string{"type": "disabled"}, "response_format": map[string]string{"type": "json_object"},

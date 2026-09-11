@@ -112,6 +112,7 @@ func (r *ContentRepository) GetWork(ctx context.Context, id string) (content.Wor
 			w.photographer_name, w.published_at, analysis.quality_score, analysis.confidence,
 			analysis.tags, COALESCE(interpretation.content,analysis.summary), analysis.rubric_version, w.description,
 			COALESCE(interpretation.localized_title,''), COALESCE(interpretation.localized_description,''),
+			COALESCE(interpretation.prompt_zh,''), COALESCE(interpretation.prompt_en,''), COALESCE(interpretation.negative_prompt,''),
 			attribution.creator_name, attribution.creator_url, attribution.source_url,
 			attribution.license_name, COALESCE(NULLIF(attribution.license_url, ''), attribution.source_url)
 		FROM works w
@@ -128,7 +129,7 @@ func (r *ContentRepository) GetWork(ctx context.Context, id string) (content.Wor
 		&status, &detail.ID, &detail.Title, &detail.Image.URL, &detail.Image.Width, &detail.Image.Height, &detail.Image.Format,
 		&detail.Photographer, &detail.PublishedAt, &detail.Analysis.QualityScore, &detail.Analysis.Confidence,
 		&rawTags, &detail.Analysis.Summary, &detail.Analysis.RubricVersion, &detail.Description,
-		&detail.LocalizedTitle, &detail.LocalizedDescription,
+		&detail.LocalizedTitle, &detail.LocalizedDescription, &detail.PromptZH, &detail.PromptEN, &detail.NegativePrompt,
 		&detail.Attribution.CreatorName, &detail.Attribution.CreatorURL, &detail.Attribution.SourceURL,
 		&detail.Attribution.LicenseName, &detail.Attribution.LicenseURL,
 	)

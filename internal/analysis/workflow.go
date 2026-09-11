@@ -27,19 +27,31 @@ func NewWorkflow(reader Reader, service *Service) (*Workflow, error) {
 	return &Workflow{reader: reader, service: service}, nil
 }
 
-func (w *Workflow) AnalyzeStored(ctx context.Context, workID, objectKey, contentType string) error {
+// LoadStored reads the immutable original so any post-ingestion skill can
+// inspect the same pixels that were accepted and scored.
+func (w *Workflow) LoadStored(ctx context.Context, objectKey, contentType string) (Image, error) {
 	body, object, err := w.reader.Open(ctx, objectKey)
+	if err != nil {
+		return Image{}, err
+	}
+	defer body.Close()
+	bytes, err := io.ReadAll(body)
+	if err != nil {
+		return Image{}, err
+	}
+	if contentType == "" {
+		contentType = object.ContentType
+	}
+	if len(bytes) == 0 || contentType == "" {
+		return Image{}, ErrInvalidResult
+	}
+	return Image{Bytes: bytes, ContentType: contentType}, nil
+}
+
+func (w *Workflow) AnalyzeStored(ctx context.Context, workID, objectKey, contentType string) error {
+	image, err := w.LoadStored(ctx, objectKey, contentType)
 	if err == nil {
-		defer body.Close()
-		bytes, readErr := io.ReadAll(body)
-		if readErr != nil {
-			err = readErr
-		} else {
-			if contentType == "" {
-				contentType = object.ContentType
-			}
-			_, err = w.service.Analyze(ctx, workID, Image{Bytes: bytes, ContentType: contentType})
-		}
+		_, err = w.service.Analyze(ctx, workID, image)
 	}
 	return err
 }

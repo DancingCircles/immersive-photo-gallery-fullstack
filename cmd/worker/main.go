@@ -130,7 +130,11 @@ func main() {
 				if err != nil {
 					return err
 				}
-				interpretation, err := analysis.WriteInterpretation(ctx, deepseek, title, description, rubric)
+				image, err := analysisWorkflow.LoadStored(ctx, job.ObjectKey, job.ContentType)
+				if err != nil {
+					return err
+				}
+				interpretation, err := analysis.WriteInterpretation(ctx, deepseek, image, title, description, rubric)
 				if err != nil {
 					return err
 				}
