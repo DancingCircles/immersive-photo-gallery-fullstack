@@ -50,7 +50,7 @@ func (d *HTTPDownloader) Download(ctx context.Context, source SourceRecord, dest
 	}
 	defer response.Body.Close()
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return "", &HTTPError{StatusCode: response.StatusCode, Err: fmt.Errorf("media response status %s", response.Status)}
+		return "", &HTTPError{StatusCode: response.StatusCode, RetryAfter: parseRetryAfter(response.Header.Get("Retry-After"), time.Now()), Err: fmt.Errorf("media response status %s", response.Status)}
 	}
 
 	extension := filepath.Ext(parsed.Path)
@@ -78,6 +78,17 @@ func (d *HTTPDownloader) Download(ctx context.Context, source SourceRecord, dest
 		return "", fmt.Errorf("ingestion: close downloaded media: %w", err)
 	}
 	return path, nil
+}
+
+func parseRetryAfter(value string, now time.Time) time.Duration {
+	value = strings.TrimSpace(value)
+	if seconds, err := strconv.Atoi(value); err == nil && seconds > 0 {
+		return time.Duration(seconds) * time.Second
+	}
+	if retryAt, err := http.ParseTime(value); err == nil && retryAt.After(now) {
+		return retryAt.Sub(now)
+	}
+	return 0
 }
 
 func copyOwnerFile(parsed *url.URL, destinationDir string) (string, error) {

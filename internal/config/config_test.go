@@ -128,3 +128,21 @@ func TestLoadEnrichmentDefaultsToDisabledWithoutCredentials(t *testing.T) {
 		t.Fatalf("Enrichment = %+v, want disabled with 30s timeout", got.Enrichment)
 	}
 }
+
+func TestLoadDailyCollectorRequiresContactableUserAgent(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://example")
+	t.Setenv("DAILY_INGEST_ENABLED", "true")
+	t.Setenv("WIKIMEDIA_USER_AGENT", "")
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "WIKIMEDIA_USER_AGENT") {
+		t.Fatalf("Load error = %v", err)
+	}
+	t.Setenv("WIKIMEDIA_USER_AGENT", "gallery/1.0 (contact@example.com)")
+	config, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !config.Daily.Enabled || config.Daily.TargetCount != 20 || config.Daily.CandidateLimit != 120 {
+		t.Fatalf("daily = %+v", config.Daily)
+	}
+}

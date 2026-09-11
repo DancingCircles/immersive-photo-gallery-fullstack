@@ -16,13 +16,12 @@ func NewRecommendationRepository(pool *pgxpool.Pool) *RecommendationRepository {
 	return &RecommendationRepository{pool: pool}
 }
 
-func (r *RecommendationRepository) Candidates(ctx context.Context) ([]recommendation.Candidate, error) {
-	rows, err := r.pool.Query(ctx, `SELECT w.id, analysis.quality_score, COALESCE(MAX(snapshot.recommendation_date)::timestamptz,'epoch'::timestamptz)
+func (r *RecommendationRepository) Candidates(ctx context.Context, date string) ([]recommendation.Candidate, error) {
+	rows, err := r.pool.Query(ctx, `SELECT w.id, analysis.quality_score, analysis.confidence, w.created_at
 		FROM works w JOIN work_analyses analysis ON analysis.work_id=w.id
-		LEFT JOIN recommendation_items item ON item.work_id=w.id
-		LEFT JOIN recommendations snapshot ON snapshot.id=item.recommendation_id AND snapshot.status='published'
-		WHERE w.status='published'
-		GROUP BY w.id,analysis.quality_score`)
+		JOIN ingestion_batches batch ON batch.id=w.ingestion_batch_id
+		WHERE w.status='published' AND batch.state='ready' AND batch.batch_date=$1
+		ORDER BY w.created_at,w.id`, date)
 	if err != nil {
 		return nil, fmt.Errorf("postgres: recommendation candidates: %w", err)
 	}
@@ -30,7 +29,7 @@ func (r *RecommendationRepository) Candidates(ctx context.Context) ([]recommenda
 	items := make([]recommendation.Candidate, 0)
 	for rows.Next() {
 		var item recommendation.Candidate
-		if err := rows.Scan(&item.WorkID, &item.QualityScore, &item.LastRecommendedAt); err != nil {
+		if err := rows.Scan(&item.WorkID, &item.QualityScore, &item.Confidence, &item.CreatedAt); err != nil {
 			return nil, fmt.Errorf("postgres: scan recommendation candidate: %w", err)
 		}
 		items = append(items, item)
@@ -42,26 +41,36 @@ func (r *RecommendationRepository) Candidates(ctx context.Context) ([]recommenda
 }
 
 func (r *RecommendationRepository) Save(ctx context.Context, date string, items []recommendation.Item) error {
+	const generationVersion = 2
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("postgres: begin recommendation: %w", err)
 	}
 	defer tx.Rollback(ctx)
-	var id string
-	err = tx.QueryRow(ctx, `INSERT INTO recommendations (recommendation_date,status,published_at) VALUES ($1,'published',now()) ON CONFLICT (recommendation_date) DO NOTHING RETURNING id`, date).Scan(&id)
-	if err == pgx.ErrNoRows {
-		err = tx.QueryRow(ctx, `SELECT snapshot.id FROM recommendations snapshot
-			WHERE snapshot.recommendation_date=$1
-			AND NOT EXISTS (SELECT 1 FROM recommendation_items item WHERE item.recommendation_id=snapshot.id)
-			FOR UPDATE`, date).Scan(&id)
-	}
+	var (
+		id         string
+		shouldSave bool
+	)
+	err = tx.QueryRow(ctx, `INSERT INTO recommendations (recommendation_date,status,published_at,generation_version) VALUES ($1,'published',now(),$2) ON CONFLICT (recommendation_date) DO NOTHING RETURNING id`, date, generationVersion).Scan(&id)
 	if err == nil {
+		shouldSave = true
+	} else if err == pgx.ErrNoRows {
+		var existingVersion int
+		err = tx.QueryRow(ctx, `SELECT id,generation_version FROM recommendations WHERE recommendation_date=$1 FOR UPDATE`, date).Scan(&id, &existingVersion)
+		if err == nil && existingVersion < generationVersion {
+			if _, err = tx.Exec(ctx, `DELETE FROM recommendation_items WHERE recommendation_id=$1`, id); err == nil {
+				_, err = tx.Exec(ctx, `UPDATE recommendations SET status='published',published_at=now(),generation_version=$2 WHERE id=$1`, id, generationVersion)
+			}
+			shouldSave = err == nil
+		}
+	}
+	if err == nil && shouldSave {
 		for position, item := range items {
 			if _, err := tx.Exec(ctx, `INSERT INTO recommendation_items (recommendation_id,work_id,position,reason) VALUES ($1,$2,$3,$4)`, id, item.WorkID, position+1, item.Reason); err != nil {
 				return fmt.Errorf("postgres: save recommendation item: %w", err)
 			}
 		}
-	} else if err != pgx.ErrNoRows {
+	} else if err != nil {
 		return fmt.Errorf("postgres: create recommendation: %w", err)
 	}
 	if err := tx.Commit(ctx); err != nil {

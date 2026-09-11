@@ -51,6 +51,26 @@ func TestHTTPDownloaderPreservesRetryableHTTPStatus(t *testing.T) {
 	}
 }
 
+func TestHTTPDownloaderPreservesRetryAfter(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Retry-After", "120")
+		http.Error(w, "slow down", http.StatusTooManyRequests)
+	}))
+	defer server.Close()
+	_, err := NewHTTPDownloader(server.Client()).Download(context.Background(), SourceRecord{MediaURL: server.URL}, t.TempDir())
+	var status *HTTPError
+	if !errors.As(err, &status) || status.RetryAfter != 120*time.Second {
+		t.Fatalf("Download() error = %v, retry after = %s", err, status.RetryAfter)
+	}
+}
+
+func TestParseRetryAfterAcceptsHTTPDate(t *testing.T) {
+	now := time.Date(2026, 9, 11, 0, 0, 0, 0, time.UTC)
+	if got := parseRetryAfter(now.Add(90*time.Second).Format(http.TimeFormat), now); got != 90*time.Second {
+		t.Fatalf("parseRetryAfter date = %s, want 90s", got)
+	}
+}
+
 func TestHTTPDownloaderCopiesOwnerFileURL(t *testing.T) {
 	sourcePath := filepath.Join(t.TempDir(), "owner-image.jpg")
 	if err := os.WriteFile(sourcePath, []byte("owner bytes"), 0o600); err != nil {

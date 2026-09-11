@@ -8,8 +8,10 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/config"
+	"github.com/DancingCircles/immersive-photo-gallery-api/internal/daily"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/ingestion"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/postgres"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/source"
@@ -43,6 +45,9 @@ func run(ctx context.Context, args []string, output io.Writer) error {
 
 	switch args[0] {
 	case "source":
+		if len(args) > 1 && args[1] == "daily" {
+			return runDailySource(ctx, cfg, repository, args[2:], output)
+		}
 		adapter, err := source.NewWikimediaAdapter("", nil)
 		if err != nil {
 			return err
@@ -57,6 +62,40 @@ func run(ctx context.Context, args []string, output io.Writer) error {
 	default:
 		return fmt.Errorf("unknown command %q", args[0])
 	}
+}
+
+func runDailySource(ctx context.Context, cfg config.Config, repository *postgres.IngestionRepository, args []string, output io.Writer) error {
+	if len(args) == 0 || args[0] != "run" {
+		return fmt.Errorf("usage: owner source daily run [--date YYYY-MM-DD]")
+	}
+	flags := flag.NewFlagSet("source daily run", flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	date := flags.String("date", time.Now().In(time.FixedZone("CST", 8*60*60)).Format("2006-01-02"), "Shanghai batch date")
+	if err := flags.Parse(args[1:]); err != nil {
+		return err
+	}
+	parsed, err := time.Parse("2006-01-02", *date)
+	if err != nil {
+		return fmt.Errorf("date must be YYYY-MM-DD")
+	}
+	userAgent := cfg.Daily.WikimediaUserAgent
+	if userAgent == "" || (!strings.Contains(userAgent, "@") && !strings.Contains(userAgent, "http")) {
+		return fmt.Errorf("WIKIMEDIA_USER_AGENT must include contact information for daily source runs")
+	}
+	adapter, err := source.NewWikimediaAdapterWithUserAgent("", userAgent, nil)
+	if err != nil {
+		return err
+	}
+	curator, err := daily.NewCurator(adapter, postgres.NewDailyRepository(repository.Pool()), repository, 20, 120)
+	if err != nil {
+		return err
+	}
+	batch, err := curator.Collect(ctx, parsed)
+	if err != nil {
+		return err
+	}
+	fprintf(output, "batch=%s date=%s theme=%s\n", batch.ID, batch.Date, batch.Theme)
+	return nil
 }
 
 type queueRepository interface {
@@ -167,6 +206,7 @@ func inspectRejections(ctx context.Context, repository *postgres.IngestionReposi
 
 func printUsage(output io.Writer) {
 	fprintln(output, "owner source sync --query <term> [--limit 10] [--continue <token>]")
+	fprintln(output, "owner source daily run [--date YYYY-MM-DD]")
 	fprintln(output, "owner jobs retry --id <uuid>")
 	fprintln(output, "owner works publish|unpublish --id <public-id>")
 	fprintln(output, "owner rejections inspect [--limit 20]")

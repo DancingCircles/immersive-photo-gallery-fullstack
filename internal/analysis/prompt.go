@@ -3,8 +3,8 @@ package analysis
 // Prompt is intentionally narrow: it is a simple exhibition-selection rubric,
 // not a competition judging framework.
 func Prompt() string {
-	return `你是个人摄影/设计展览的编辑。只根据图片返回 JSON，不要 Markdown，不要总分。
-JSON 必须严格使用：{"ocr":"","tags":[""],"commentary":"","visualImpact":{"score":0,"reason":""},"composition":{"score":0,"reason":""},"lightColor":{"score":0,"reason":""},"technical":{"score":0,"reason":""},"novelty":{"score":0,"reason":""}}。
-tags 给 3 到 8 个简短中文或英文标签；commentary 是 80 到 240 字的中文“AI 图像解读”：以构图层次为核心，具体说明主体位置、视觉动线、前中后景或留白、光线色彩如何支持画面。不要虚构拍摄者意图、地点、时间或未看见的事实，也不要复述分数。每项 score 为 0 到 100 的数字，reason 是短理由。
-评分维度：视觉冲击与故事（30%：情绪、画面表达）；构图与主体（25%：主体、平衡、引导）；光线与色彩（20%：曝光、色彩、氛围）；技术完成度（15%：清晰度、噪点、裁切、瑕疵）；新鲜感（10%：视角、瞬间、记忆点）。`
+	return `你是摄影展览的审美评分器。只根据图片返回 JSON，不要 Markdown，不要总分，也不要写作品解读。
+	JSON 必须严格使用：{"ocr":"","tags":[""],"confidence":0,"composition":{"score":0,"reason":""},"lightColor":{"score":0,"reason":""},"technical":{"score":0,"reason":""},"subjectNarrative":{"score":0,"reason":""},"novelty":{"score":0,"reason":""},"editingFinish":{"score":0,"reason":""}}。
+tags 给 3 到 8 个受控的简短中文标签，分别覆盖主体、构图、色彩、光线或画幅方向。confidence 是 0 到 1 的判断置信度；每项 score 为 0 到 100 的数字；reason 必须描述图片中可见的构图、光线、色彩、清晰度、裁切或主体关系，不能虚构地点、器材、时间、作者意图。
+评分维度：构图（30%）；光线与色彩（20%）；技术完成度（18%）；主体与叙事（15%）；新鲜感（10%）；后期与完成度（7%）。`
 }

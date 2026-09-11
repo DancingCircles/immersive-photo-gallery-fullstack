@@ -25,6 +25,7 @@ const (
 	DefaultMaxAttempts    = 3
 	DefaultBaseRetryDelay = time.Minute
 	DefaultMaxRetryDelay  = 30 * time.Minute
+	DefaultRateLimitPause = 5 * time.Minute
 )
 
 // RetryPolicy is an immutable, explicitly configured total-attempt policy.
@@ -52,6 +53,7 @@ func (p RetryPolicy) valid() bool {
 // downloader implementation.
 type HTTPError struct {
 	StatusCode int
+	RetryAfter time.Duration
 	Err        error
 }
 
@@ -64,12 +66,38 @@ func (e *HTTPError) Error() string {
 
 func (e *HTTPError) Unwrap() error { return e.Err }
 
+// RetryDelay returns the server-specified pause for a temporary HTTP failure.
+func RetryDelay(err error) time.Duration {
+	var httpErr *HTTPError
+	if errors.As(err, &httpErr) && httpErr.RetryAfter > 0 {
+		return httpErr.RetryAfter
+	}
+	return 0
+}
+
+// RateLimitPause is a worker-wide circuit-breaker pause. A source which does
+// not send Retry-After still receives a conservative Commons-friendly delay.
+func RateLimitPause(err error) time.Duration {
+	var httpErr *HTTPError
+	if !errors.As(err, &httpErr) || httpErr.StatusCode != 429 {
+		return 0
+	}
+	if httpErr.RetryAfter > 0 {
+		return httpErr.RetryAfter
+	}
+	return DefaultRateLimitPause
+}
+
 func ValidateLicense(source SourceRecord) error {
-	if strings.TrimSpace(source.CreatorName) == "" || strings.TrimSpace(source.SourceURL) == "" || strings.TrimSpace(source.LicenseURL) == "" {
+	// A Commons file page is the durable attribution record. Public-domain
+	// records commonly omit a separate license URL and a few older files omit
+	// an author field, so neither is grounds to discard an otherwise traceable
+	// freely licensed image.
+	if strings.TrimSpace(source.SourceURL) == "" {
 		return ErrLicenseRejected
 	}
 	switch strings.ToLower(strings.TrimSpace(source.LicenseName)) {
-	case "public domain", "cc0", "cc by", "cc by-sa":
+	case "public domain", "no restrictions", "cc0", "cc by", "cc by-sa", "fal":
 		return nil
 	default:
 		return ErrLicenseRejected

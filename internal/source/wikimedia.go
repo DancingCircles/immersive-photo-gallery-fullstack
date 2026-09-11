@@ -18,11 +18,18 @@ import (
 const defaultWikimediaBaseURL = "https://commons.wikimedia.org/w/api.php"
 
 type WikimediaAdapter struct {
-	baseURL *url.URL
-	client  *http.Client
+	baseURL   *url.URL
+	userAgent string
+	client    *http.Client
 }
 
 func NewWikimediaAdapter(baseURL string, client *http.Client) (*WikimediaAdapter, error) {
+	return NewWikimediaAdapterWithUserAgent(baseURL, "immersive-photo-gallery-ingestion/1.0", client)
+}
+
+// NewWikimediaAdapterWithUserAgent allows production workers to identify a
+// contactable client as required by Wikimedia's API policy.
+func NewWikimediaAdapterWithUserAgent(baseURL, userAgent string, client *http.Client) (*WikimediaAdapter, error) {
 	if strings.TrimSpace(baseURL) == "" {
 		baseURL = defaultWikimediaBaseURL
 	}
@@ -33,7 +40,10 @@ func NewWikimediaAdapter(baseURL string, client *http.Client) (*WikimediaAdapter
 	if client == nil {
 		client = &http.Client{Timeout: 10 * time.Second}
 	}
-	return &WikimediaAdapter{baseURL: parsed, client: client}, nil
+	if strings.TrimSpace(userAgent) == "" {
+		return nil, fmt.Errorf("source: Wikimedia user agent is required")
+	}
+	return &WikimediaAdapter{baseURL: parsed, client: client, userAgent: strings.TrimSpace(userAgent)}, nil
 }
 
 func (a *WikimediaAdapter) List(ctx context.Context, query Query) (Page, error) {
@@ -66,7 +76,7 @@ func (a *WikimediaAdapter) List(ctx context.Context, query Query) (Page, error) 
 	if err != nil {
 		return Page{}, fmt.Errorf("source: create Wikimedia request: %w", err)
 	}
-	request.Header.Set("User-Agent", "immersive-photo-gallery-ingestion/1.0")
+	request.Header.Set("User-Agent", a.userAgent)
 	response, err := a.client.Do(request)
 	if err != nil {
 		return Page{}, fmt.Errorf("source: Wikimedia request: %w", err)

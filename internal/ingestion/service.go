@@ -203,6 +203,12 @@ func (s *Service) handleFailure(ctx context.Context, job Job, cause error) error
 	if retryErr != nil && !errors.Is(retryErr, ErrRetryExhausted) {
 		return errors.Join(cause, retryErr)
 	}
+	if delay := RetryDelay(cause); next.State == Queued && delay > 0 {
+		serverRetryAt := time.Now().UTC().Add(delay)
+		if next.NextAttemptAt.Before(serverRetryAt) {
+			next.NextAttemptAt = serverRetryAt
+		}
+	}
 	if err := s.repository.Retry(ctx, next, cause); err != nil {
 		return errors.Join(cause, retryErr, err)
 	}

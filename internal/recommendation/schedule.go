@@ -19,12 +19,18 @@ func Run(ctx context.Context, service *Service, logger *slog.Logger) {
 	}
 	for {
 		now := time.Now().In(location)
-		if err := service.Generate(ctx, now); err != nil && ctx.Err() == nil {
-			logger.Error("generate daily recommendations", "error", err)
+		if now.Hour() >= 7 {
+			if err := service.Generate(ctx, now); err != nil && ctx.Err() == nil {
+				logger.Error("generate daily recommendations", "error", err)
+			}
 		}
-		next := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 5, 0, location)
-		if retryAt := now.Add(5 * time.Minute); retryAt.Before(next) {
-			next = retryAt
+		next := time.Date(now.Year(), now.Month(), now.Day(), 7, 0, 0, 0, location)
+		if !next.After(now) {
+			next = now.Add(5 * time.Minute)
+			boundary := time.Date(now.Year(), now.Month(), now.Day()+1, 7, 0, 0, 0, location)
+			if next.After(boundary) {
+				next = boundary
+			}
 		}
 		timer := time.NewTimer(time.Until(next))
 		select {

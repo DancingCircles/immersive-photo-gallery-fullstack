@@ -35,6 +35,7 @@ type Runner struct {
 	owner       string
 	lease       time.Duration
 	poll        time.Duration
+	jobDelay    time.Duration
 }
 
 func NewRunner(repository ingestion.JobRepository, processor Processor, concurrency int, logger *slog.Logger) *Runner {
@@ -46,7 +47,7 @@ func NewRunner(repository ingestion.JobRepository, processor Processor, concurre
 	}
 	return &Runner{
 		repository: repository, processor: processor, concurrency: concurrency, logger: logger,
-		owner: fmt.Sprintf("worker-%d", os.Getpid()), lease: time.Minute, poll: 250 * time.Millisecond,
+		owner: fmt.Sprintf("worker-%d", os.Getpid()), lease: time.Minute, poll: 250 * time.Millisecond, jobDelay: 2 * time.Second,
 	}
 }
 
@@ -88,6 +89,16 @@ func (r *Runner) consume(ctx context.Context, owner string) {
 		}
 		if err := r.processor.Process(ctx, job); err != nil && ctx.Err() == nil {
 			r.logger.Warn("worker job failed", "job_id", job.ID, "error", err)
+			if pause := ingestion.RateLimitPause(err); pause > 0 {
+				r.logger.Warn("worker cooling down after source rate limit", "pause", pause)
+				if !wait(ctx, pause) {
+					return
+				}
+				continue
+			}
+		}
+		if !wait(ctx, r.jobDelay) {
+			return
 		}
 	}
 }

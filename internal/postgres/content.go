@@ -61,12 +61,13 @@ func (r *ContentRepository) GetWork(ctx context.Context, id string) (content.Wor
 	const query = `
 		SELECT w.status, w.public_id, w.title, display.url, display.width, display.height, display.format,
 			w.photographer_name, w.published_at, analysis.quality_score, analysis.confidence,
-			analysis.tags, analysis.summary, analysis.rubric_version, w.description,
+			analysis.tags, COALESCE(interpretation.content,analysis.summary), analysis.rubric_version, w.description,
 			attribution.creator_name, attribution.creator_url, attribution.source_url,
 			attribution.license_name, attribution.license_url
 		FROM works w
 		JOIN work_assets display ON display.work_id = w.id AND display.kind = 'display'
 		JOIN work_analyses analysis ON analysis.work_id = w.id
+		LEFT JOIN work_interpretations interpretation ON interpretation.work_id = w.id
 		JOIN work_attributions attribution ON attribution.work_id = w.id
 		WHERE w.public_id = $1`
 
@@ -113,12 +114,13 @@ func (r *ContentRepository) recommendation(ctx context.Context, condition string
 		SELECT r.recommendation_date::text, r.created_at, item.position, item.reason,
 			w.public_id, w.title, display.url, display.width, display.height, display.format,
 			w.photographer_name, w.published_at, analysis.quality_score, analysis.confidence,
-			analysis.tags, analysis.summary, analysis.rubric_version
+			analysis.tags, COALESCE(interpretation.content,analysis.summary), analysis.rubric_version
 		FROM recommendations r
 		JOIN recommendation_items item ON item.recommendation_id = r.id
 		JOIN works w ON w.id = item.work_id AND w.status = 'published'
 		JOIN work_assets display ON display.work_id = w.id AND display.kind = 'display'
 		JOIN work_analyses analysis ON analysis.work_id = w.id
+		LEFT JOIN work_interpretations interpretation ON interpretation.work_id = w.id
 		WHERE r.status = 'published' AND ` + condition + `
 		ORDER BY r.published_at DESC, item.position ASC`
 	rows, err := r.pool.Query(ctx, query, args...)
@@ -157,10 +159,11 @@ func listWorksQuery(filters content.WorkFilters) (string, []any, error) {
 	const selectWorks = `
 		SELECT w.public_id, w.title, display.url, display.width, display.height, display.format,
 			w.photographer_name, w.published_at, analysis.quality_score, analysis.confidence,
-			analysis.tags, analysis.summary, analysis.rubric_version
+			analysis.tags, COALESCE(interpretation.content,analysis.summary), analysis.rubric_version
 		FROM works w
 		JOIN work_assets display ON display.work_id = w.id AND display.kind = 'display'
 		JOIN work_analyses analysis ON analysis.work_id = w.id
+		LEFT JOIN work_interpretations interpretation ON interpretation.work_id = w.id
 		WHERE w.status = 'published'`
 
 	conditions := make([]string, 0, 7)

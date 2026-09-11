@@ -26,6 +26,10 @@ func NewIngestionRepository(pool *pgxpool.Pool) *IngestionRepository {
 	return &IngestionRepository{pool: pool}
 }
 
+// Pool is exposed for the private owner command, which composes the daily
+// batch repository with the existing ingestion repository in one process.
+func (r *IngestionRepository) Pool() *pgxpool.Pool { return r.pool }
+
 func (r *IngestionRepository) UpsertSource(ctx context.Context, source ingestion.SourceRecord) (ingestion.SourceRecord, error) {
 	const q = `INSERT INTO source_items (provider, external_id, title, description, source_url, media_url, creator_name, license_name, license_url, license_snapshot)
 	VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb)
@@ -157,7 +161,15 @@ func (r *IngestionRepository) Complete(ctx context.Context, result ingestion.Job
 		title = "Imported work"
 	}
 	publicID := "work-" + result.WorkID
-	if _, err = tx.Exec(ctx, `INSERT INTO works (id,public_id,status,title,description,photographer_name) VALUES ($1,$2,'draft',$3,$4,$5)`, result.WorkID, publicID, title, strings.TrimSpace(result.Source.Description), result.Source.CreatorName); err != nil {
+	var batchID *string
+	if err = tx.QueryRow(ctx, `SELECT batch_id FROM daily_batch_items WHERE source_item_id=$1 ORDER BY created_at DESC LIMIT 1`, sourceID).Scan(&batchID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("postgres: find daily batch: %w", err)
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		batchID = nil
+		err = nil
+	}
+	if _, err = tx.Exec(ctx, `INSERT INTO works (id,public_id,status,title,description,photographer_name,ingestion_batch_id) VALUES ($1,$2,'draft',$3,$4,$5,$6)`, result.WorkID, publicID, title, strings.TrimSpace(result.Source.Description), result.Source.CreatorName, batchID); err != nil {
 		return fmt.Errorf("postgres: create work: %w", err)
 	}
 	if _, err = tx.Exec(ctx, `INSERT INTO work_attributions (work_id,creator_name,creator_url,source_url,license_name,license_url,license_snapshot) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb)`, result.WorkID, result.Source.CreatorName, result.Source.CreatorURL, result.Source.SourceURL, result.Source.LicenseName, result.Source.LicenseURL, defaultJSON(result.Source.LicenseSnapshot)); err != nil {
@@ -170,6 +182,9 @@ func (r *IngestionRepository) Complete(ctx context.Context, result ingestion.Job
 	}
 	if _, err = tx.Exec(ctx, `INSERT INTO work_analyses (work_id,quality_score,confidence,rubric_version,provider) VALUES ($1,0,0,'analysis-disabled-v1','none')`, result.WorkID); err != nil {
 		return fmt.Errorf("postgres: create baseline analysis: %w", err)
+	}
+	if _, err = tx.Exec(ctx, `INSERT INTO work_enrichment_jobs (work_id,skill) VALUES ($1,'aesthetic-scoring'),($1,'ai-interpretation')`, result.WorkID); err != nil {
+		return fmt.Errorf("postgres: enqueue enrichment skills: %w", err)
 	}
 	if _, err = tx.Exec(ctx, `UPDATE source_items SET state='completed' WHERE id=$1`, sourceID); err != nil {
 		return fmt.Errorf("postgres: complete source: %w", err)

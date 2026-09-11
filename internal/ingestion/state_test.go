@@ -11,7 +11,7 @@ import (
 )
 
 func TestLicenseAllowsOnlyApprovedSet(t *testing.T) {
-	for _, license := range []string{"Public Domain", "CC0", "CC BY", "CC BY-SA"} {
+	for _, license := range []string{"Public Domain", "No restrictions", "CC0", "CC BY", "CC BY-SA", "FAL"} {
 		t.Run(license, func(t *testing.T) {
 			source := validSource()
 			source.LicenseName = license
@@ -28,12 +28,11 @@ func TestLicenseAllowsOnlyApprovedSet(t *testing.T) {
 	}
 }
 
-func TestLicenseRejectsMissingRequiredProvenance(t *testing.T) {
+func TestLicenseRejectsMissingSourcePageOrUnknownLicense(t *testing.T) {
 	tests := map[string]func(*SourceRecord){
-		"creator":      func(source *SourceRecord) { source.CreatorName = " " },
-		"source URL":   func(source *SourceRecord) { source.SourceURL = "" },
-		"license name": func(source *SourceRecord) { source.LicenseName = "" },
-		"license URL":  func(source *SourceRecord) { source.LicenseURL = "" },
+		"source URL":      func(source *SourceRecord) { source.SourceURL = "" },
+		"license name":    func(source *SourceRecord) { source.LicenseName = "" },
+		"unknown license": func(source *SourceRecord) { source.LicenseName = "all rights reserved" },
 	}
 	for name, remove := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -43,6 +42,16 @@ func TestLicenseRejectsMissingRequiredProvenance(t *testing.T) {
 				t.Fatalf("ValidateLicense() error = %v, want ErrLicenseRejected", err)
 			}
 		})
+	}
+}
+
+func TestLicenseAllowsCommonsPublicDomainWithoutSeparateLicenseURLOrCreator(t *testing.T) {
+	source := validSource()
+	source.LicenseName = "Public Domain"
+	source.LicenseURL = ""
+	source.CreatorName = ""
+	if err := ValidateLicense(source); err != nil {
+		t.Fatalf("ValidateLicense() error = %v", err)
 	}
 }
 
@@ -120,11 +129,11 @@ func TestRetryUsesConfiguredMaximumAttempts(t *testing.T) {
 func TestRetryClassifiesOnlyTemporaryFailures(t *testing.T) {
 	timeout := &url.Error{Op: "Get", URL: "https://example.test/media", Err: &net.DNSError{IsTimeout: true}}
 	for name, err := range map[string]error{
-		"HTTP timeout": timeout,
+		"HTTP timeout":      timeout,
 		"download deadline": fmt.Errorf("copy response body: %w", context.DeadlineExceeded),
-		"HTTP 429":     &HTTPError{StatusCode: 429},
-		"HTTP 503":     &HTTPError{StatusCode: 503},
-		"object store": temporaryTestError{},
+		"HTTP 429":          &HTTPError{StatusCode: 429},
+		"HTTP 503":          &HTTPError{StatusCode: 503},
+		"object store":      temporaryTestError{},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if !IsRetryable(err) {
@@ -144,6 +153,27 @@ func TestRetryClassifiesOnlyTemporaryFailures(t *testing.T) {
 				t.Fatalf("IsRetryable(%v) = true, want false", err)
 			}
 		})
+	}
+}
+
+func TestRetryDelayUsesServerRateLimitInstruction(t *testing.T) {
+	if got := RetryDelay(&HTTPError{StatusCode: 429, RetryAfter: 45 * time.Second}); got != 45*time.Second {
+		t.Fatalf("RetryDelay = %s, want 45s", got)
+	}
+	if got := RetryDelay(&HTTPError{StatusCode: 429}); got != 0 {
+		t.Fatalf("RetryDelay without header = %s, want zero", got)
+	}
+}
+
+func TestRateLimitPauseUsesServerInstructionOrConservativeDefault(t *testing.T) {
+	if got := RateLimitPause(&HTTPError{StatusCode: 429, RetryAfter: 45 * time.Second}); got != 45*time.Second {
+		t.Fatalf("RateLimitPause = %s, want 45s", got)
+	}
+	if got := RateLimitPause(&HTTPError{StatusCode: 429}); got != DefaultRateLimitPause {
+		t.Fatalf("RateLimitPause = %s, want default %s", got, DefaultRateLimitPause)
+	}
+	if got := RateLimitPause(&HTTPError{StatusCode: 503}); got != 0 {
+		t.Fatalf("RateLimitPause for 503 = %s, want zero", got)
 	}
 }
 

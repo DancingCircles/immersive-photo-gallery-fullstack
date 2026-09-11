@@ -25,14 +25,15 @@ type Criterion struct {
 // ModelResult is the fixed JSON response requested from DeepSeek. It deliberately
 // has no overall score: that calculation belongs to the backend.
 type ModelResult struct {
-	OCR          string    `json:"ocr"`
-	Tags         []string  `json:"tags"`
-	Commentary   string    `json:"commentary"`
-	VisualImpact Criterion `json:"visualImpact"`
-	Composition  Criterion `json:"composition"`
-	LightColor   Criterion `json:"lightColor"`
-	Technical    Criterion `json:"technical"`
-	Novelty      Criterion `json:"novelty"`
+	OCR              string    `json:"ocr"`
+	Tags             []string  `json:"tags"`
+	Confidence       float64   `json:"confidence"`
+	Composition      Criterion `json:"composition"`
+	LightColor       Criterion `json:"lightColor"`
+	Technical        Criterion `json:"technical"`
+	SubjectNarrative Criterion `json:"subjectNarrative"`
+	Novelty          Criterion `json:"novelty"`
+	EditingFinish    Criterion `json:"editingFinish"`
 }
 
 // Result is the stored, backend-scored image analysis.
@@ -41,6 +42,7 @@ type Result struct {
 	Tags         []string    `json:"tags"`
 	Commentary   string      `json:"commentary"`
 	QualityScore float64     `json:"qualityScore"`
+	Confidence   float64     `json:"confidence"`
 	Rubric       ModelResult `json:"rubric"`
 }
 
@@ -72,13 +74,13 @@ func (s *Service) Analyze(ctx context.Context, workID string, image Image) (Resu
 	}
 	raw, err := s.client.Analyze(ctx, image)
 	if err != nil {
-		return Result{}, fmt.Errorf("analysis: qwen: %w", err)
+		return Result{}, fmt.Errorf("analysis: DeepSeek: %w", err)
 	}
 	if err := validate(raw); err != nil {
 		return Result{}, err
 	}
-	result := Result{OCR: strings.TrimSpace(raw.OCR), Tags: append([]string(nil), raw.Tags...), Commentary: strings.TrimSpace(raw.Commentary), Rubric: raw}
-	result.QualityScore = raw.VisualImpact.Score*.30 + raw.Composition.Score*.25 + raw.LightColor.Score*.20 + raw.Technical.Score*.15 + raw.Novelty.Score*.10
+	result := Result{OCR: strings.TrimSpace(raw.OCR), Tags: append([]string(nil), raw.Tags...), Confidence: raw.Confidence, Rubric: raw}
+	result.QualityScore = raw.Composition.Score*.30 + raw.LightColor.Score*.20 + raw.Technical.Score*.18 + raw.SubjectNarrative.Score*.15 + raw.Novelty.Score*.10 + raw.EditingFinish.Score*.07
 	if err := s.repository.Save(ctx, workID, result); err != nil {
 		return Result{}, fmt.Errorf("analysis: save: %w", err)
 	}
@@ -86,8 +88,7 @@ func (s *Service) Analyze(ctx context.Context, workID string, image Image) (Resu
 }
 
 func validate(result ModelResult) error {
-	commentaryLength := len([]rune(strings.TrimSpace(result.Commentary)))
-	if len(result.Tags) < 3 || len(result.Tags) > 8 || commentaryLength < 80 || commentaryLength > 240 {
+	if len(result.Tags) < 3 || len(result.Tags) > 8 || result.Confidence < 0 || result.Confidence > 1 {
 		return ErrInvalidResult
 	}
 	for _, tag := range result.Tags {
@@ -95,7 +96,7 @@ func validate(result ModelResult) error {
 			return ErrInvalidResult
 		}
 	}
-	for _, item := range []Criterion{result.VisualImpact, result.Composition, result.LightColor, result.Technical, result.Novelty} {
+	for _, item := range []Criterion{result.Composition, result.LightColor, result.Technical, result.SubjectNarrative, result.Novelty, result.EditingFinish} {
 		if item.Score < 0 || item.Score > 100 || strings.TrimSpace(item.Reason) == "" {
 			return ErrInvalidResult
 		}

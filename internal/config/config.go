@@ -25,6 +25,7 @@ type Config struct {
 	LogLevel          string
 	Ingestion         IngestionConfig
 	Enrichment        EnrichmentConfig
+	Daily             DailyConfig
 }
 
 // EnrichmentConfig contains the opt-in visual-provider settings used by the worker.
@@ -45,6 +46,13 @@ type IngestionConfig struct {
 	MinIOSecretKey string
 	MinIOUseSSL    bool
 	MaxAttempts    int
+}
+
+// DailyConfig controls the built-in Wikimedia-only daily curator.
+type DailyConfig struct {
+	Enabled                     bool
+	WikimediaUserAgent          string
+	TargetCount, CandidateLimit int
 }
 
 // Load parses configuration without retaining global mutable state.
@@ -75,6 +83,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	daily, err := loadDaily()
+	if err != nil {
+		return Config{}, err
+	}
 
 	return Config{
 		HTTPAddr:          valueOrDefault("HTTP_ADDR", defaultHTTPAddr),
@@ -84,7 +96,28 @@ func Load() (Config, error) {
 		LogLevel:          logLevel,
 		Ingestion:         ingestion,
 		Enrichment:        enrichment,
+		Daily:             daily,
 	}, nil
+}
+
+func loadDaily() (DailyConfig, error) {
+	enabled, err := strconv.ParseBool(valueOrDefault("DAILY_INGEST_ENABLED", "false"))
+	if err != nil {
+		return DailyConfig{}, fmt.Errorf("config: DAILY_INGEST_ENABLED must be true or false")
+	}
+	target, err := boundedInt("DAILY_INGEST_TARGET", 20, 1, 100)
+	if err != nil {
+		return DailyConfig{}, err
+	}
+	limit, err := boundedInt("DAILY_INGEST_CANDIDATE_LIMIT", 120, target, 500)
+	if err != nil {
+		return DailyConfig{}, err
+	}
+	userAgent := strings.TrimSpace(os.Getenv("WIKIMEDIA_USER_AGENT"))
+	if enabled && (userAgent == "" || (!strings.Contains(userAgent, "@") && !strings.Contains(userAgent, "http"))) {
+		return DailyConfig{}, fmt.Errorf("config: WIKIMEDIA_USER_AGENT must include contact information when DAILY_INGEST_ENABLED is true")
+	}
+	return DailyConfig{Enabled: enabled, WikimediaUserAgent: userAgent, TargetCount: target, CandidateLimit: limit}, nil
 }
 
 func loadEnrichment() (EnrichmentConfig, error) {

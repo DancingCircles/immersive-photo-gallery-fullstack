@@ -80,3 +80,48 @@ func (c *DeepSeekVisionClient) Analyze(ctx context.Context, image Image) (ModelR
 	}
 	return result, nil
 }
+
+// Generate sends text only.  Interpretation deliberately consumes the
+// scorer's evidence instead of attaching the image a second time.
+func (c *DeepSeekVisionClient) Generate(ctx context.Context, prompt string) (string, error) {
+	payload := map[string]any{
+		"model": c.model, "thinking": map[string]string{"type": "disabled"}, "response_format": map[string]string{"type": "json_object"},
+		"messages": []any{map[string]any{"role": "user", "content": prompt}},
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return "", fmt.Errorf("analysis: encode DeepSeek text request: %w", err)
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(body))
+	if err != nil {
+		return "", fmt.Errorf("analysis: create DeepSeek text request: %w", err)
+	}
+	request.Header.Set("Authorization", "Bearer "+c.apiKey)
+	request.Header.Set("Content-Type", "application/json")
+	response, err := c.httpClient.Do(request)
+	if err != nil {
+		return "", fmt.Errorf("analysis: call DeepSeek text: %w", err)
+	}
+	defer response.Body.Close()
+	responseBody, err := io.ReadAll(io.LimitReader(response.Body, 2<<20))
+	if err != nil {
+		return "", fmt.Errorf("analysis: read DeepSeek text response: %w", err)
+	}
+	if response.StatusCode < 200 || response.StatusCode > 299 {
+		return "", fmt.Errorf("analysis: DeepSeek text status %d: %s", response.StatusCode, strings.TrimSpace(string(responseBody)))
+	}
+	var envelope struct {
+		Choices []struct {
+			Message struct {
+				Content string `json:"content"`
+			} `json:"message"`
+		} `json:"choices"`
+	}
+	if err := json.Unmarshal(responseBody, &envelope); err != nil {
+		return "", fmt.Errorf("analysis: decode DeepSeek text envelope: %w", err)
+	}
+	if len(envelope.Choices) == 0 || strings.TrimSpace(envelope.Choices[0].Message.Content) == "" {
+		return "", fmt.Errorf("analysis: DeepSeek text returned no content")
+	}
+	return envelope.Choices[0].Message.Content, nil
+}

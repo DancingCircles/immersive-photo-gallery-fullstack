@@ -3,18 +3,21 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
-	"time"
 
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/analysis"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/config"
+	"github.com/DancingCircles/immersive-photo-gallery-api/internal/daily"
+	"github.com/DancingCircles/immersive-photo-gallery-api/internal/enrichment"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/ingestion"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/postgres"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/recommendation"
+	"github.com/DancingCircles/immersive-photo-gallery-api/internal/source"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/storage"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/worker"
 )
@@ -62,11 +65,11 @@ func main() {
 		logger.Error("retry policy configuration failed", "error", err)
 		os.Exit(1)
 	}
-	var analyzer ingestion.CompletionAnalyzer
 	var analysisWorkflow *analysis.Workflow
 	var analysisRepository *postgres.AnalysisRepository
+	var deepseek *analysis.DeepSeekVisionClient
 	if cfg.Enrichment.Enabled {
-		deepseek, err := analysis.NewDeepSeekVisionClient(cfg.Enrichment.DeepSeekBaseURL, cfg.Enrichment.DeepSeekAPIKey, cfg.Enrichment.DeepSeekVisionModel, &http.Client{Timeout: cfg.Enrichment.DeepSeekTimeout})
+		deepseek, err = analysis.NewDeepSeekVisionClient(cfg.Enrichment.DeepSeekBaseURL, cfg.Enrichment.DeepSeekAPIKey, cfg.Enrichment.DeepSeekVisionModel, &http.Client{Timeout: cfg.Enrichment.DeepSeekTimeout})
 		if err != nil {
 			logger.Error("DeepSeek configuration failed", "error", err)
 			os.Exit(1)
@@ -77,14 +80,13 @@ func main() {
 			logger.Error("analysis service configuration failed", "error", err)
 			os.Exit(1)
 		}
-		analysisWorkflow, err = analysis.NewWorkflow(objects, analysisService, analysisRepository)
+		analysisWorkflow, err = analysis.NewWorkflow(objects, analysisService)
 		if err != nil {
 			logger.Error("analysis workflow configuration failed", "error", err)
 			os.Exit(1)
 		}
-		analyzer = analysisWorkflow
 	}
-	processor, err := ingestion.NewService(ingestion.ServiceConfig{TempDir: cfg.Ingestion.TempDir, RetryPolicy: policy, Analyzer: analyzer}, ingestion.NewHTTPDownloader(nil), ingestion.MediaInspector{}, deduplicator, mediaStore, repository)
+	processor, err := ingestion.NewService(ingestion.ServiceConfig{TempDir: cfg.Ingestion.TempDir, RetryPolicy: policy}, ingestion.NewHTTPDownloader(nil), ingestion.MediaInspector{}, deduplicator, mediaStore, repository)
 	if err != nil {
 		logger.Error("ingestion service configuration failed", "error", err)
 		os.Exit(1)
@@ -93,28 +95,42 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if analysisWorkflow != nil {
-		go retryAnalyses(ctx, analysisWorkflow, analysisRepository, logger)
+		enrichmentRepository := postgres.NewEnrichmentRepository(pool)
+		go enrichment.Run(ctx, enrichmentRepository, fmt.Sprintf("worker-%d", os.Getpid()), logger,
+			func(ctx context.Context, job enrichment.Job) error {
+				return analysisWorkflow.AnalyzeStored(ctx, job.WorkID, job.ObjectKey, job.ContentType)
+			},
+			func(ctx context.Context, job enrichment.Job) error {
+				title, description, rubric, err := analysisRepository.InterpretationInput(ctx, job.WorkID)
+				if err != nil {
+					return err
+				}
+				content, err := analysis.WriteInterpretation(ctx, deepseek, title, description, rubric)
+				if err != nil {
+					return err
+				}
+				return analysisRepository.SaveInterpretation(ctx, job.WorkID, content)
+			},
+		)
+	}
+	if cfg.Daily.Enabled {
+		adapter, err := source.NewWikimediaAdapterWithUserAgent("", cfg.Daily.WikimediaUserAgent, nil)
+		if err != nil {
+			logger.Error("Wikimedia configuration failed", "error", err)
+			os.Exit(1)
+		}
+		curator, err := daily.NewCurator(adapter, postgres.NewDailyRepository(pool), repository, cfg.Daily.TargetCount, cfg.Daily.CandidateLimit)
+		if err != nil {
+			logger.Error("daily curator configuration failed", "error", err)
+			os.Exit(1)
+		}
+		go daily.Run(ctx, curator, logger)
 	}
 	go recommendation.Run(ctx, recommendation.NewService(postgres.NewRecommendationRepository(pool)), logger)
 
 	if err := runner.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
 		logger.Error("worker stopped unexpectedly", "error", err)
 		os.Exit(1)
-	}
-}
-
-func retryAnalyses(ctx context.Context, workflow *analysis.Workflow, repository *postgres.AnalysisRepository, logger *slog.Logger) {
-	ticker := time.NewTicker(5 * time.Minute)
-	defer ticker.Stop()
-	for {
-		if err := workflow.RetryPending(ctx, repository, 8); err != nil && ctx.Err() == nil {
-			logger.Error("retry pending analyses", "error", err)
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
 	}
 }
 

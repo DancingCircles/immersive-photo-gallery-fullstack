@@ -10,10 +10,10 @@ func TestServiceGeneratesUpToTwelveByScoreThenRotation(t *testing.T) {
 	older := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
 	newer := time.Date(2026, 9, 9, 0, 0, 0, 0, time.UTC)
 	repository := &fakeRepository{candidates: []Candidate{
-		{WorkID: "equal-new", QualityScore: 90, LastRecommendedAt: newer},
+		{WorkID: "equal-new", QualityScore: 90, Confidence: .8, CreatedAt: newer},
 		{WorkID: "low", QualityScore: 80},
 		{WorkID: "top", QualityScore: 95},
-		{WorkID: "equal-old", QualityScore: 90, LastRecommendedAt: older},
+		{WorkID: "equal-old", QualityScore: 90, Confidence: .9, CreatedAt: older},
 	}}
 	service := NewService(repository)
 
@@ -58,7 +58,9 @@ type fakeRepository struct {
 	saveCalls  int
 }
 
-func (f *fakeRepository) Candidates(context.Context) ([]Candidate, error) { return f.candidates, nil }
+func (f *fakeRepository) Candidates(context.Context, string) ([]Candidate, error) {
+	return f.candidates, nil
+}
 func (f *fakeRepository) Save(_ context.Context, date string, items []Item) error {
 	f.saveCalls++
 	f.saved = savedSnapshot{date, items}
