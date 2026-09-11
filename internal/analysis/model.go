@@ -46,6 +46,18 @@ type Result struct {
 	Rubric       ModelResult `json:"rubric"`
 }
 
+// CompileResult validates the provider response and applies the project-owned
+// weighted rubric. Both stored-image scoring and pre-ingestion admission use
+// this exact path so their scores are comparable.
+func CompileResult(raw ModelResult) (Result, error) {
+	if err := validate(raw); err != nil {
+		return Result{}, err
+	}
+	result := Result{OCR: strings.TrimSpace(raw.OCR), Tags: append([]string(nil), raw.Tags...), Confidence: raw.Confidence, Rubric: raw}
+	result.QualityScore = raw.Composition.Score*.30 + raw.LightColor.Score*.20 + raw.Technical.Score*.18 + raw.SubjectNarrative.Score*.15 + raw.Novelty.Score*.10 + raw.EditingFinish.Score*.07
+	return result, nil
+}
+
 // Client is the vision-provider boundary.
 type Client interface {
 	Analyze(context.Context, Image) (ModelResult, error)
@@ -76,11 +88,10 @@ func (s *Service) Analyze(ctx context.Context, workID string, image Image) (Resu
 	if err != nil {
 		return Result{}, fmt.Errorf("analysis: DeepSeek: %w", err)
 	}
-	if err := validate(raw); err != nil {
+	result, err := CompileResult(raw)
+	if err != nil {
 		return Result{}, err
 	}
-	result := Result{OCR: strings.TrimSpace(raw.OCR), Tags: append([]string(nil), raw.Tags...), Confidence: raw.Confidence, Rubric: raw}
-	result.QualityScore = raw.Composition.Score*.30 + raw.LightColor.Score*.20 + raw.Technical.Score*.18 + raw.SubjectNarrative.Score*.15 + raw.Novelty.Score*.10 + raw.EditingFinish.Score*.07
 	if err := s.repository.Save(ctx, workID, result); err != nil {
 		return Result{}, fmt.Errorf("analysis: save: %w", err)
 	}

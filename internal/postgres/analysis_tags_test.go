@@ -11,3 +11,10 @@ func TestControlledTagsDropsUnstructuredModelWords(t *testing.T) {
 		t.Fatalf("tags = %+v", tags)
 	}
 }
+
+func TestSearchTagsKeepsSpecificModelWords(t *testing.T) {
+	tags := searchTags([]string{"瀑布", "山崖", "瀑布", "  倒影  "})
+	if len(tags) != 3 || tags[0] != "瀑布" || tags[2] != "倒影" {
+		t.Fatalf("tags = %+v", tags)
+	}
+}

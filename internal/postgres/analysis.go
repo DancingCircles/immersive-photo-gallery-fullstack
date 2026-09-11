@@ -35,11 +35,7 @@ func NewAnalysisRepositoryWithEmbeddingAndMedia(pool *pgxpool.Pool, model string
 
 func (r *AnalysisRepository) Save(ctx context.Context, workID string, result analysis.Result) error {
 	controlled := controlledTags(result.Tags)
-	labels := make([]string, 0, len(controlled))
-	for _, tag := range controlled {
-		labels = append(labels, tag.Label)
-	}
-	tags, err := json.Marshal(labels)
+	tags, err := json.Marshal(searchTags(result.Tags))
 	if err != nil {
 		return fmt.Errorf("postgres: encode analysis tags: %w", err)
 	}
@@ -82,6 +78,24 @@ func (r *AnalysisRepository) Save(ctx context.Context, workID string, result ana
 	// retry indexing independently.
 	_ = refreshSearchDocument(ctx, r.pool, workID, r.embedding, r.media)
 	return nil
+}
+
+// searchTags preserves the model's validated descriptive tags for display and
+// free-text retrieval. controlledTags remains the authority for fixed filter
+// facets such as subject, color, and orientation.
+func searchTags(raw []string) []string {
+	seen := make(map[string]bool, len(raw))
+	result := make([]string, 0, len(raw))
+	for _, value := range raw {
+		value = strings.TrimSpace(value)
+		key := strings.ToLower(value)
+		if value == "" || seen[key] {
+			continue
+		}
+		seen[key] = true
+		result = append(result, value)
+	}
+	return result
 }
 
 type controlledTag struct{ Group, Slug, Label string }

@@ -23,6 +23,7 @@ func (r *EnrichmentRepository) Claim(ctx context.Context, owner string, lease ti
 		JOIN works work ON work.id=job.work_id
 		LEFT JOIN ingestion_batches batch ON batch.id=work.ingestion_batch_id
 		WHERE ((job.state='queued' AND job.next_attempt_at<=now()) OR (job.state='claimed' AND job.lease_until<now()))
+		AND job.attempt_count < 5
 		AND (job.skill='aesthetic-scoring' OR EXISTS (
 			SELECT 1 FROM work_enrichment_jobs scorer
 			WHERE scorer.work_id=job.work_id AND scorer.skill='aesthetic-scoring' AND scorer.state='succeeded'
@@ -80,6 +81,32 @@ func (r *EnrichmentRepository) Retry(ctx context.Context, job enrichment.Job, ca
 	_, err := r.pool.Exec(ctx, `UPDATE work_enrichment_jobs SET state=$3,next_attempt_at=CASE WHEN $3='queued' THEN now()+($4::text || ' minutes')::interval ELSE now() END,lease_owner=NULL,lease_until=NULL,last_error=$5,updated_at=now() WHERE work_id=$1 AND skill=$2 AND state='claimed'`, job.WorkID, job.Skill, state, job.AttemptCount*5, cause.Error())
 	if err != nil {
 		return fmt.Errorf("postgres: retry enrichment: %w", err)
+	}
+	return nil
+}
+
+// SucceedAdmissionScore releases the interpretation job only after the
+// one-pass pre-ingestion result has been written to work_analyses.
+func (r *EnrichmentRepository) SucceedAdmissionScore(ctx context.Context, workID string) error {
+	command, err := r.pool.Exec(ctx, `UPDATE work_enrichment_jobs SET state='succeeded',lease_owner=NULL,lease_until=NULL,last_error='',updated_at=now() WHERE work_id=$1 AND skill='aesthetic-scoring' AND state='claimed' AND lease_owner='admission'`, workID)
+	if err != nil {
+		return fmt.Errorf("postgres: complete admission scoring: %w", err)
+	}
+	if command.RowsAffected() != 1 {
+		return fmt.Errorf("postgres: admission scoring transition rejected")
+	}
+	return nil
+}
+
+// RetryAdmissionScore makes the ordinary scoring job claimable when saving a
+// one-pass result failed after the work was safely created.
+func (r *EnrichmentRepository) RetryAdmissionScore(ctx context.Context, workID string) error {
+	command, err := r.pool.Exec(ctx, `UPDATE work_enrichment_jobs SET state='queued',lease_owner=NULL,lease_until=NULL,next_attempt_at=now(),updated_at=now() WHERE work_id=$1 AND skill='aesthetic-scoring' AND state='claimed' AND lease_owner='admission'`, workID)
+	if err != nil {
+		return fmt.Errorf("postgres: retry admission scoring: %w", err)
+	}
+	if command.RowsAffected() != 1 {
+		return fmt.Errorf("postgres: admission scoring retry transition rejected")
 	}
 	return nil
 }

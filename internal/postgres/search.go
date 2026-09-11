@@ -8,6 +8,7 @@ import (
 
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/search"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/storage"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -17,6 +18,43 @@ import (
 const maxSearchImageBytes = 10 << 20
 
 func refreshSearchDocument(ctx context.Context, pool *pgxpool.Pool, workID string, embedding search.EmbeddingProvider, images storage.Reader) error {
+	text, err := loadSearchText(ctx, pool, workID)
+	if err != nil {
+		return err
+	}
+	if embedding == nil {
+		return saveSearchText(ctx, pool, workID, text)
+	}
+	if imageEmbedding, ok := embedding.(search.ImageEmbeddingProvider); ok && images != nil {
+		targetModel := embeddingLabel(embedding, true)
+		var currentModel string
+		var hasVector bool
+		err := pool.QueryRow(ctx, `SELECT embedding_model, embedding IS NOT NULL FROM work_search_documents WHERE work_id=$1`, workID).Scan(&currentModel, &hasVector)
+		if err == nil && currentModel == targetModel && hasVector {
+			return saveSearchText(ctx, pool, workID, text)
+		}
+		if err != nil && err != pgx.ErrNoRows {
+			return fmt.Errorf("postgres: load search vector state: %w", err)
+		}
+		data, contentType, err := loadSearchImage(ctx, pool, workID, images)
+		if err != nil {
+			return err
+		}
+		vector, err := imageEmbedding.EmbedImage(ctx, data, contentType)
+		if err != nil {
+			return fmt.Errorf("postgres: embed search image: %w", err)
+		}
+		return saveSearchVector(ctx, pool, workID, text, vector, targetModel)
+	}
+
+	vector, err := embedding.Embed(ctx, text)
+	if err != nil {
+		return fmt.Errorf("postgres: embed search document: %w", err)
+	}
+	return saveSearchVector(ctx, pool, workID, text, vector, embeddingLabel(embedding, false))
+}
+
+func loadSearchText(ctx context.Context, pool *pgxpool.Pool, workID string) (string, error) {
 	var text string
 	err := pool.QueryRow(ctx, `
 		SELECT trim(concat_ws(' ',
@@ -29,6 +67,7 @@ func refreshSearchDocument(ctx context.Context, pool *pgxpool.Pool, workID strin
 			COALESCE(analysis.summary, ''),
 			COALESCE(analysis.ocr_text, ''),
 			COALESCE(analysis.tags::text, ''),
+			COALESCE(analysis.rubric->'tags', '[]'::jsonb)::text,
 			COALESCE(tags.labels, '')
 		))
 		FROM works work
@@ -41,35 +80,21 @@ func refreshSearchDocument(ctx context.Context, pool *pgxpool.Pool, workID strin
 		) tags ON tags.work_id = work.id
 		WHERE work.id = $1`, workID).Scan(&text)
 	if err != nil {
-		return fmt.Errorf("postgres: load search document: %w", err)
+		return "", fmt.Errorf("postgres: load search document: %w", err)
 	}
-	var vector []float32
-	embeddingModel := ""
-	if imageEmbedding, ok := embedding.(search.ImageEmbeddingProvider); ok && images != nil {
-		data, contentType, err := loadSearchImage(ctx, pool, workID, images)
-		if err != nil {
-			return err
-		}
-		vector, err = imageEmbedding.EmbedImage(ctx, data, contentType)
-		if err != nil {
-			return fmt.Errorf("postgres: embed search image: %w", err)
-		}
-		embeddingModel = embeddingLabel(embedding, true)
-	} else if embedding != nil {
-		vector, err = embedding.Embed(ctx, text)
-		if err != nil {
-			return fmt.Errorf("postgres: embed search document: %w", err)
-		}
-		embeddingModel = embeddingLabel(embedding, false)
+	return text, nil
+}
+
+func saveSearchText(ctx context.Context, pool *pgxpool.Pool, workID, text string) error {
+	_, err := pool.Exec(ctx, `INSERT INTO work_search_documents (work_id, search_text, updated_at) VALUES ($1,$2,now()) ON CONFLICT (work_id) DO UPDATE SET search_text=EXCLUDED.search_text, updated_at=now()`, workID, text)
+	if err != nil {
+		return fmt.Errorf("postgres: refresh search document: %w", err)
 	}
-	if len(vector) == 0 {
-		_, err = pool.Exec(ctx, `INSERT INTO work_search_documents (work_id, search_text, updated_at) VALUES ($1,$2,now()) ON CONFLICT (work_id) DO UPDATE SET search_text=EXCLUDED.search_text, updated_at=now()`, workID, text)
-		if err != nil {
-			return fmt.Errorf("postgres: refresh search document: %w", err)
-		}
-		return nil
-	}
-	_, err = pool.Exec(ctx, `INSERT INTO work_search_documents (work_id, search_text, embedding, embedding_model, updated_at) VALUES ($1,$2,$3::vector,$4,now()) ON CONFLICT (work_id) DO UPDATE SET search_text=EXCLUDED.search_text, embedding=EXCLUDED.embedding, embedding_model=EXCLUDED.embedding_model, updated_at=now()`, workID, text, vectorLiteral(vector), embeddingModel)
+	return nil
+}
+
+func saveSearchVector(ctx context.Context, pool *pgxpool.Pool, workID, text string, vector []float32, embeddingModel string) error {
+	_, err := pool.Exec(ctx, `INSERT INTO work_search_documents (work_id, search_text, embedding, embedding_model, updated_at) VALUES ($1,$2,$3::vector,$4,now()) ON CONFLICT (work_id) DO UPDATE SET search_text=EXCLUDED.search_text, embedding=EXCLUDED.embedding, embedding_model=EXCLUDED.embedding_model, updated_at=now()`, workID, text, vectorLiteral(vector), embeddingModel)
 	if err != nil {
 		return fmt.Errorf("postgres: save embedded search document: %w", err)
 	}
@@ -122,13 +147,10 @@ func imageContentType(format string) string {
 }
 
 func rebuildSearchDocuments(ctx context.Context, pool *pgxpool.Pool, embedding search.EmbeddingProvider, images storage.Reader) error {
-	targetLabel := embeddingLabel(embedding, images != nil)
 	rows, err := pool.Query(ctx, `
 		SELECT works.id
 		FROM works
-		LEFT JOIN work_search_documents search_document ON search_document.work_id = works.id
-		WHERE search_document.embedding_model IS DISTINCT FROM $1
-		ORDER BY works.id`, targetLabel)
+		ORDER BY works.id`)
 	if err != nil {
 		return fmt.Errorf("postgres: list search documents: %w", err)
 	}

@@ -23,7 +23,7 @@ func TestLexicalResultsExist(t *testing.T) {
 }
 
 func TestListWorksQueryAddsVectorFallbackAndRanking(t *testing.T) {
-	query, args, err := listWorksQuery(content.WorkFilters{Query: "蓝色夜景", Limit: 12}, []float32{0.1, 0.2, 0.3})
+	query, args, err := listWorksQuery(content.WorkFilters{Query: "蓝色夜景", Limit: 12}, []float32{0.1, 0.2, 0.3}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,5 +32,15 @@ func TestListWorksQueryAddsVectorFallbackAndRanking(t *testing.T) {
 	}
 	if len(args) < 3 {
 		t.Fatalf("args = %#v, want query terms, vector, and limit", args)
+	}
+}
+
+func TestListWorksQueryUsesSemanticOnlyForDescriptiveSearch(t *testing.T) {
+	query, _, err := listWorksQuery(content.WorkFilters{Query: "有倒影的蓝绿色高山湖泊", Limit: 12}, []float32{0.1, 0.2, 0.3}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(query, "embedding IS NOT NULL") || strings.Contains(query, "ILIKE") {
+		t.Fatalf("query should use similarity without broad lexical matches: %s", query)
 	}
 }

@@ -84,6 +84,36 @@ func (c *DeepSeekVisionClient) Curate(ctx context.Context, image Image) (Curatio
 	return result, nil
 }
 
+// AdmissionResult is the one-pass response used before storage. Scoring data
+// exists only for accepted candidates and is persisted after a work ID exists.
+type AdmissionResult struct {
+	Accepted bool   `json:"accepted"`
+	Reason   string `json:"reason"`
+	ModelResult
+}
+
+func (c *DeepSeekVisionClient) Assess(ctx context.Context, image Image) (AdmissionResult, error) {
+	raw, err := c.visionJSON(ctx, AdmissionPrompt(), image)
+	if err != nil {
+		return AdmissionResult{}, err
+	}
+	var result AdmissionResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return AdmissionResult{}, fmt.Errorf("analysis: decode DeepSeek admission JSON: %w", err)
+	}
+	curation := CurationResult{Accepted: result.Accepted, Reason: result.Reason}
+	if err := validateCurationResult(&curation); err != nil {
+		return AdmissionResult{}, err
+	}
+	result.Reason = curation.Reason
+	if result.Accepted {
+		if _, err := CompileResult(result.ModelResult); err != nil {
+			return AdmissionResult{}, err
+		}
+	}
+	return result, nil
+}
+
 func (c *DeepSeekVisionClient) visionJSON(ctx context.Context, prompt string, image Image) ([]byte, error) {
 	payload := map[string]any{
 		"model": c.model, "thinking": map[string]string{"type": "disabled"}, "response_format": map[string]string{"type": "json_object"},

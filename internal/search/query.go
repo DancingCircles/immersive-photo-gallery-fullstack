@@ -4,6 +4,7 @@ package search
 import (
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 var synonymGroups = [][]string{
@@ -18,6 +19,11 @@ var synonymGroups = [][]string{
 	{"黑白", "单色", "黑白摄影"},
 	{"蓝色", "蓝调", "冷色", "蓝色调", "冷调"},
 	{"暖色", "橙色调", "暖调"},
+	{"瀑布", "waterfall"},
+	{"湖泊", "湖", "高山湖泊", "lake"},
+	{"倒影", "水面倒影", "反射", "reflection"},
+	{"行旅", "旅途", "徒步", "hiking"},
+	{"孤独", "孤寂", "寂静"},
 }
 
 var synonymLookup = buildSynonymLookup()
@@ -72,6 +78,20 @@ func Plan(value string) QueryPlan {
 // only small, domain-specific synonym expansions. It never calls an AI model.
 func Normalize(value string) string {
 	return strings.Join(Plan(value).Terms, " ")
+}
+
+// ShouldPreferSemantic identifies descriptive searches where preserving the
+// relationship between several words matters more than matching one broad
+// label. Short, direct requests such as “沙漠” remain keyword-first.
+func ShouldPreferSemantic(value string) bool {
+	original := strings.TrimSpace(strings.ToLower(strings.Map(normalizeRune, value)))
+	if original == "" {
+		return false
+	}
+	if len(strings.Fields(original)) >= 3 {
+		return true
+	}
+	return utf8.RuneCountInString(strings.ReplaceAll(original, " ", "")) >= 7
 }
 
 func normalizeRune(value rune) rune {

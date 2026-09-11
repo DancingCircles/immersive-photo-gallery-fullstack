@@ -168,6 +168,54 @@ func TestProcessRetriesTemporaryCurationFailureBeforeStore(t *testing.T) {
 	}
 }
 
+func TestProcessPersistsCombinedAdmissionScoreWithoutSecondAnalysis(t *testing.T) {
+	repository := &recordingRepository{}
+	store := &recordingStore{result: StoreResult{Media: ProcessedMedia{Objects: []MediaObject{
+		{Kind: "original", ObjectKey: "original/work/image.jpg", ContentType: "image/jpeg"},
+		{Kind: "thumbnail", ObjectKey: "thumbnail/work/image.webp", ContentType: "image/webp"},
+		{Kind: "display", ObjectKey: "display/work/image.webp", ContentType: "image/webp"},
+	}}}}
+	service := newTestService(t, &recordingDownloader{t: t}, &recordingInspector{media: InspectedMedia{SHA256: "unique", ContentType: "image/jpeg"}}, &recordingDeduplicator{}, store, repository, nil)
+	gate := &recordingCombinedGate{decision: CurationDecision{Accepted: true, ReviewToken: "admission-score"}}
+	state := &recordingAdmissionScoreState{}
+	service.gate = gate
+	service.admissionScoreState = state
+
+	if err := service.Process(context.Background(), claimedJob()); err != nil {
+		t.Fatalf("Process() error = %v", err)
+	}
+	if repository.completed == nil || !repository.completed.AdmissionScoringPending {
+		t.Fatalf("completion = %+v, want pending admission scoring", repository.completed)
+	}
+	if gate.persistedWorkID == "" || gate.discarded {
+		t.Fatalf("gate state = %+v, want persisted one-pass result", gate)
+	}
+	if state.succeededWorkID != gate.persistedWorkID || state.retriedWorkID != "" {
+		t.Fatalf("admission score state = %+v, want completed admission score", state)
+	}
+}
+
+func TestProcessQueuesRegularScoringIfCombinedAdmissionPersistenceFails(t *testing.T) {
+	repository := &recordingRepository{}
+	store := &recordingStore{result: StoreResult{Media: ProcessedMedia{Objects: []MediaObject{
+		{Kind: "original", ObjectKey: "original/work/image.jpg", ContentType: "image/jpeg"},
+		{Kind: "thumbnail", ObjectKey: "thumbnail/work/image.webp", ContentType: "image/webp"},
+		{Kind: "display", ObjectKey: "display/work/image.webp", ContentType: "image/webp"},
+	}}}}
+	service := newTestService(t, &recordingDownloader{t: t}, &recordingInspector{media: InspectedMedia{SHA256: "unique", ContentType: "image/jpeg"}}, &recordingDeduplicator{}, store, repository, nil)
+	gate := &recordingCombinedGate{decision: CurationDecision{Accepted: true, ReviewToken: "admission-score"}, persistErr: errors.New("analysis unavailable")}
+	state := &recordingAdmissionScoreState{}
+	service.gate = gate
+	service.admissionScoreState = state
+
+	if err := service.Process(context.Background(), claimedJob()); err != nil {
+		t.Fatalf("Process() error = %v, want durable ingestion", err)
+	}
+	if state.retriedWorkID == "" || state.succeededWorkID != "" {
+		t.Fatalf("admission score state = %+v, want regular-score fallback", state)
+	}
+}
+
 func TestProcessRejectsInvalidJobTransition(t *testing.T) {
 	service := newTestService(t, &recordingDownloader{t: t}, &recordingInspector{}, &recordingDeduplicator{}, &recordingStore{}, &recordingRepository{}, nil)
 	job := claimedJob()
@@ -382,6 +430,39 @@ type recordingGate struct {
 	err         error
 	called      bool
 	contentType string
+}
+
+type recordingCombinedGate struct {
+	decision        CurationDecision
+	err, persistErr error
+	persistedWorkID string
+	discarded       bool
+}
+
+func (g *recordingCombinedGate) Review(_ context.Context, path, contentType string) (CurationDecision, error) {
+	if path == "" || contentType == "" {
+		return CurationDecision{}, errors.New("missing inspected image")
+	}
+	return g.decision, g.err
+}
+
+func (g *recordingCombinedGate) Persist(_ context.Context, workID string, _ CurationDecision) error {
+	g.persistedWorkID = workID
+	return g.persistErr
+}
+
+func (g *recordingCombinedGate) Discard(CurationDecision) { g.discarded = true }
+
+type recordingAdmissionScoreState struct{ succeededWorkID, retriedWorkID string }
+
+func (s *recordingAdmissionScoreState) SucceedAdmissionScore(_ context.Context, workID string) error {
+	s.succeededWorkID = workID
+	return nil
+}
+
+func (s *recordingAdmissionScoreState) RetryAdmissionScore(_ context.Context, workID string) error {
+	s.retriedWorkID = workID
+	return nil
 }
 
 func (g *recordingGate) Review(_ context.Context, path, contentType string) (CurationDecision, error) {

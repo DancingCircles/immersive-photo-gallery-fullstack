@@ -107,11 +107,12 @@ type StoreResult struct {
 
 // JobResult is the atomic completion payload consumed by persistence.
 type JobResult struct {
-	Job         Job
-	Source      SourceRecord
-	WorkID      string
-	Media       ProcessedMedia
-	CompletedAt time.Time
+	Job                     Job
+	Source                  SourceRecord
+	WorkID                  string
+	Media                   ProcessedMedia
+	AdmissionScoringPending bool
+	CompletedAt             time.Time
 }
 
 // JobRepository owns leases and all terminal/retry state persistence. Claim

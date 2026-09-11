@@ -71,6 +71,7 @@ func main() {
 	var analysisRepository *postgres.AnalysisRepository
 	var deepseek *analysis.DeepSeekVisionClient
 	var exhibitionGate ingestion.ExhibitionGate
+	var admissionScoreState ingestion.AdmissionScoreState
 	var embedding search.EmbeddingProvider
 	if cfg.Search.EmbeddingEnabled {
 		provider, providerErr := search.NewHTTPMultimodalEmbeddingProvider(cfg.Search.EmbeddingBaseURL, cfg.Search.EmbeddingAPIKey, cfg.Search.EmbeddingModel, &http.Client{Timeout: cfg.Search.EmbeddingTimeout})
@@ -98,13 +99,19 @@ func main() {
 			logger.Error("analysis workflow configuration failed", "error", err)
 			os.Exit(1)
 		}
-		exhibitionGate, err = analysis.NewExhibitionCurator(deepseek)
+		exhibitionGate, err = analysis.NewAdmissionCurator(deepseek, analysisRepository)
 		if err != nil {
-			logger.Error("exhibition curation configuration failed", "error", err)
+			logger.Error("admission curation configuration failed", "error", err)
 			os.Exit(1)
 		}
+		admissionScoreState = postgres.NewEnrichmentRepository(pool)
 	}
-	processor, err := ingestion.NewService(ingestion.ServiceConfig{TempDir: cfg.Ingestion.TempDir, RetryPolicy: policy, Gate: exhibitionGate}, ingestion.NewHTTPDownloader(nil), ingestion.MediaInspector{}, deduplicator, mediaStore, repository)
+	processor, err := ingestion.NewService(ingestion.ServiceConfig{
+		TempDir:             cfg.Ingestion.TempDir,
+		RetryPolicy:         policy,
+		Gate:                exhibitionGate,
+		AdmissionScoreState: admissionScoreState,
+	}, ingestion.NewHTTPDownloader(nil), ingestion.MediaInspector{}, deduplicator, mediaStore, repository)
 	if err != nil {
 		logger.Error("ingestion service configuration failed", "error", err)
 		os.Exit(1)

@@ -183,7 +183,11 @@ func (r *IngestionRepository) Complete(ctx context.Context, result ingestion.Job
 	if _, err = tx.Exec(ctx, `INSERT INTO work_analyses (work_id,quality_score,confidence,rubric_version,provider) VALUES ($1,0,0,'analysis-disabled-v1','none')`, result.WorkID); err != nil {
 		return fmt.Errorf("postgres: create baseline analysis: %w", err)
 	}
-	if _, err = tx.Exec(ctx, `INSERT INTO work_enrichment_jobs (work_id,skill) VALUES ($1,'aesthetic-scoring'),($1,'ai-interpretation')`, result.WorkID); err != nil {
+	if result.AdmissionScoringPending {
+		if _, err = tx.Exec(ctx, `INSERT INTO work_enrichment_jobs (work_id,skill,state,lease_owner,lease_until) VALUES ($1,'aesthetic-scoring','claimed','admission',now()+interval '5 minutes'),($1,'ai-interpretation','queued',NULL,NULL)`, result.WorkID); err != nil {
+			return fmt.Errorf("postgres: reserve admission scoring: %w", err)
+		}
+	} else if _, err = tx.Exec(ctx, `INSERT INTO work_enrichment_jobs (work_id,skill) VALUES ($1,'aesthetic-scoring'),($1,'ai-interpretation')`, result.WorkID); err != nil {
 		return fmt.Errorf("postgres: enqueue enrichment skills: %w", err)
 	}
 	if _, err = tx.Exec(ctx, `UPDATE source_items SET state='completed' WHERE id=$1`, sourceID); err != nil {

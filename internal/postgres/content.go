@@ -46,16 +46,17 @@ func (r *ContentRepository) ListWorks(ctx context.Context, filters content.WorkF
 	// reason to pay for an embedding request when that already yields a useful
 	// result set.
 	if filters.Query == "" || r.embedding == nil {
-		return r.listWorksPage(ctx, filters, nil)
+		return r.listWorksPage(ctx, filters, nil, false)
 	}
-	lexicalPage, err := r.listWorksPage(ctx, filters, nil)
+	lexicalPage, err := r.listWorksPage(ctx, filters, nil, false)
 	if err != nil {
 		return content.CursorPage[content.WorkSummary]{}, err
 	}
 	// A direct keyword hit is more trustworthy than a low-confidence semantic
 	// neighbour. Do not dilute an exact search such as “沙漠” with unrelated
 	// architecture or portrait results just to fill the page.
-	if lexicalResultsExist(lexicalPage) {
+	semanticPreferred := search.ShouldPreferSemantic(filters.Query)
+	if lexicalResultsExist(lexicalPage) && !semanticPreferred {
 		return lexicalPage, nil
 	}
 
@@ -67,11 +68,15 @@ func (r *ContentRepository) ListWorks(ctx context.Context, filters content.WorkF
 	if err != nil || len(vector) == 0 {
 		return lexicalPage, nil
 	}
-	return r.listWorksPage(ctx, filters, vector)
+	semanticPage, err := r.listWorksPage(ctx, filters, vector, semanticPreferred)
+	if err != nil || lexicalResultsExist(semanticPage) || !semanticPreferred {
+		return semanticPage, err
+	}
+	return lexicalPage, nil
 }
 
-func (r *ContentRepository) listWorksPage(ctx context.Context, filters content.WorkFilters, vector []float32) (content.CursorPage[content.WorkSummary], error) {
-	query, args, err := listWorksQuery(filters, vector)
+func (r *ContentRepository) listWorksPage(ctx context.Context, filters content.WorkFilters, vector []float32, semanticOnly bool) (content.CursorPage[content.WorkSummary], error) {
+	query, args, err := listWorksQuery(filters, vector, semanticOnly)
 	if err != nil {
 		return content.CursorPage[content.WorkSummary]{}, err
 	}
@@ -215,7 +220,7 @@ func (r *ContentRepository) recommendation(ctx context.Context, condition string
 	return recommendation, nil
 }
 
-func listWorksQuery(filters content.WorkFilters, vector []float32) (string, []any, error) {
+func listWorksQuery(filters content.WorkFilters, vector []float32, semanticOnly bool) (string, []any, error) {
 	const selectWorks = `
 		SELECT w.public_id, w.title, thumbnail.url, thumbnail.width, thumbnail.height, thumbnail.format,
 			w.photographer_name, w.published_at, analysis.quality_score, analysis.confidence,
@@ -233,24 +238,30 @@ func listWorksQuery(filters content.WorkFilters, vector []float32) (string, []an
 	queryArg := 0
 	vectorArg := 0
 	if queryPlan.Original != "" {
-		args = append(args, queryPlan.Original)
-		queryArg = len(args)
-		groups := make([]string, 0, len(queryPlan.Groups))
-		for _, group := range queryPlan.Groups {
-			matches := make([]string, 0, len(group))
-			for _, term := range group {
-				args = append(args, "%"+term+"%")
-				matches = append(matches, fmt.Sprintf("search_document.search_text ILIKE $%d", len(args)))
-			}
-			groups = append(groups, "("+strings.Join(matches, " OR ")+")")
-		}
-		lexical := "(" + strings.Join(groups, " AND ") + ")"
-		if len(vector) > 0 {
+		if semanticOnly && len(vector) > 0 {
 			args = append(args, vectorLiteral(vector))
 			vectorArg = len(args)
-			conditions = append(conditions, fmt.Sprintf("(%s OR (search_document.embedding IS NOT NULL AND 1 - (search_document.embedding <=> $%d::vector) >= %s))", lexical, vectorArg, strconv.FormatFloat(semanticSimilarityThreshold, 'f', 2, 64)))
+			conditions = append(conditions, fmt.Sprintf("search_document.embedding IS NOT NULL AND 1 - (search_document.embedding <=> $%d::vector) >= %s", vectorArg, strconv.FormatFloat(semanticSimilarityThreshold, 'f', 2, 64)))
 		} else {
-			conditions = append(conditions, lexical)
+			args = append(args, queryPlan.Original)
+			queryArg = len(args)
+			groups := make([]string, 0, len(queryPlan.Groups))
+			for _, group := range queryPlan.Groups {
+				matches := make([]string, 0, len(group))
+				for _, term := range group {
+					args = append(args, "%"+term+"%")
+					matches = append(matches, fmt.Sprintf("search_document.search_text ILIKE $%d", len(args)))
+				}
+				groups = append(groups, "("+strings.Join(matches, " OR ")+")")
+			}
+			lexical := "(" + strings.Join(groups, " AND ") + ")"
+			if len(vector) > 0 {
+				args = append(args, vectorLiteral(vector))
+				vectorArg = len(args)
+				conditions = append(conditions, fmt.Sprintf("(%s OR (search_document.embedding IS NOT NULL AND 1 - (search_document.embedding <=> $%d::vector) >= %s))", lexical, vectorArg, strconv.FormatFloat(semanticSimilarityThreshold, 'f', 2, 64)))
+			} else {
+				conditions = append(conditions, lexical)
+			}
 		}
 	}
 	for _, filter := range []struct{ group, value string }{
@@ -278,7 +289,9 @@ func listWorksQuery(filters content.WorkFilters, vector []float32) (string, []an
 	if len(conditions) > 0 {
 		query += " AND " + strings.Join(conditions, " AND ")
 	}
-	if queryArg > 0 {
+	if semanticOnly && vectorArg > 0 {
+		query += fmt.Sprintf(" ORDER BY COALESCE(1 - (search_document.embedding <=> $%d::vector), 0) DESC, w.published_at DESC, w.public_id DESC LIMIT $%d", vectorArg, len(args))
+	} else if queryArg > 0 {
 		order := fmt.Sprintf("GREATEST(similarity(search_document.search_text, $%d), ts_rank(to_tsvector('simple', search_document.search_text), websearch_to_tsquery('simple', $%d))", queryArg, queryArg)
 		if vectorArg > 0 {
 			order += fmt.Sprintf(", COALESCE(1 - (search_document.embedding <=> $%d::vector), 0)", vectorArg)

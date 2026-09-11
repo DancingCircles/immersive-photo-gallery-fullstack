@@ -46,6 +46,27 @@ type ExhibitionGate interface {
 type CurationDecision struct {
 	Accepted bool
 	Reason   string
+	// ReviewToken is opaque to ingestion. A combined gate uses it to retain
+	// the scoring response only until this accepted image receives a work ID.
+	ReviewToken string
+}
+
+// CombinedAdmissionGate performs one vision request that both selects the
+// image and prepares its scoring result. Persist is intentionally after the
+// immutable work exists; Discard ensures rejected and failed candidates leave
+// no in-memory result behind.
+type CombinedAdmissionGate interface {
+	ExhibitionGate
+	Persist(context.Context, string, CurationDecision) error
+	Discard(CurationDecision)
+}
+
+// AdmissionScoreState holds the aesthetic-scoring enrichment job while a
+// combined gate persists its already computed result. A persistence failure
+// returns the job to the regular scoring queue as a safe fallback.
+type AdmissionScoreState interface {
+	SucceedAdmissionScore(context.Context, string) error
+	RetryAdmissionScore(context.Context, string) error
 }
 
 // CompletionAnalyzer observes a completed ingestion. It must persist its own
@@ -67,26 +88,28 @@ func (osWorkspace) CreateTemp(root, pattern string) (string, error) {
 func (osWorkspace) RemoveAll(path string) error { return os.RemoveAll(path) }
 
 type ServiceConfig struct {
-	TempDir     string
-	RetryPolicy RetryPolicy
-	Workspace   WorkspaceManager
-	NewWorkID   func() string
-	Analyzer    CompletionAnalyzer
-	Gate        ExhibitionGate
+	TempDir             string
+	RetryPolicy         RetryPolicy
+	Workspace           WorkspaceManager
+	NewWorkID           func() string
+	Analyzer            CompletionAnalyzer
+	Gate                ExhibitionGate
+	AdmissionScoreState AdmissionScoreState
 }
 
 type Service struct {
-	tempDir      string
-	policy       RetryPolicy
-	workspace    WorkspaceManager
-	downloader   Downloader
-	inspector    Inspector
-	deduplicator Deduplicator
-	store        Store
-	repository   JobRepository
-	newWorkID    func() string
-	analyzer     CompletionAnalyzer
-	gate         ExhibitionGate
+	tempDir             string
+	policy              RetryPolicy
+	workspace           WorkspaceManager
+	downloader          Downloader
+	inspector           Inspector
+	deduplicator        Deduplicator
+	store               Store
+	repository          JobRepository
+	newWorkID           func() string
+	analyzer            CompletionAnalyzer
+	gate                ExhibitionGate
+	admissionScoreState AdmissionScoreState
 }
 
 func NewService(config ServiceConfig, downloader Downloader, inspector Inspector, deduplicator Deduplicator, store Store, repository JobRepository) (*Service, error) {
@@ -105,7 +128,7 @@ func NewService(config ServiceConfig, downloader Downloader, inspector Inspector
 	if config.NewWorkID == nil {
 		config.NewWorkID = uuid.NewString
 	}
-	return &Service{tempDir: config.TempDir, policy: config.RetryPolicy, workspace: config.Workspace, downloader: downloader, inspector: inspector, deduplicator: deduplicator, store: store, repository: repository, newWorkID: config.NewWorkID, analyzer: config.Analyzer, gate: config.Gate}, nil
+	return &Service{tempDir: config.TempDir, policy: config.RetryPolicy, workspace: config.Workspace, downloader: downloader, inspector: inspector, deduplicator: deduplicator, store: store, repository: repository, newWorkID: config.NewWorkID, analyzer: config.Analyzer, gate: config.Gate, admissionScoreState: config.AdmissionScoreState}, nil
 }
 
 // StoreFailure preserves the objects uploaded by a failed store attempt for
@@ -173,6 +196,8 @@ func (s *Service) Process(ctx context.Context, job Job) (returnedErr error) {
 		}
 		return s.handleFailure(ctx, job, err)
 	}
+	var combinedGate CombinedAdmissionGate
+	var curation CurationDecision
 	if s.gate != nil {
 		previewPath, err := medialib.CreateCurationPreview(media.TempPath, filepath.Join(dir, "curation-preview"))
 		if err != nil {
@@ -183,21 +208,41 @@ func (s *Service) Process(ctx context.Context, job Job) (returnedErr error) {
 			return s.handleFailure(ctx, job, err)
 		}
 		if !decision.Accepted {
+			if gate, ok := s.gate.(CombinedAdmissionGate); ok {
+				gate.Discard(decision)
+			}
 			reason := strings.TrimSpace(decision.Reason)
 			if reason == "" {
 				reason = "not selected for exhibition"
 			}
 			return rejectSafely(RejectionCurationRejected, fmt.Errorf("%w: %s", ErrCurationRejected, reason))
 		}
+		curation = decision
+		combinedGate, _ = s.gate.(CombinedAdmissionGate)
 	}
+	defer func() {
+		if combinedGate != nil && curation.ReviewToken != "" {
+			combinedGate.Discard(curation)
+		}
+	}()
 	workID := s.newWorkID()
 	stored, err := s.store.Store(ctx, workID, media)
 	if err != nil {
 		return s.handleFailure(ctx, job, errors.Join(err, s.compensate(ctx, stored.CreatedObjects)))
 	}
-	result := JobResult{Job: job, Source: job.Source, WorkID: workID, Media: cloneMedia(stored.Media), CompletedAt: time.Now().UTC()}
+	result := JobResult{Job: job, Source: job.Source, WorkID: workID, Media: cloneMedia(stored.Media), AdmissionScoringPending: combinedGate != nil && curation.ReviewToken != "", CompletedAt: time.Now().UTC()}
 	if err := s.repository.Complete(ctx, result); err != nil {
 		return s.handleFailure(ctx, job, errors.Join(err, s.compensate(ctx, stored.CreatedObjects)))
+	}
+	if combinedGate != nil && curation.ReviewToken != "" {
+		if err := combinedGate.Persist(ctx, workID, curation); err == nil {
+			if s.admissionScoreState != nil {
+				_ = s.admissionScoreState.SucceedAdmissionScore(ctx, workID)
+			}
+		} else if s.admissionScoreState != nil {
+			_ = s.admissionScoreState.RetryAdmissionScore(ctx, workID)
+		}
+		curation.ReviewToken = ""
 	}
 	// Completion is durable before analysis starts. Analysis failures are saved
 	// by the analyzer for a later retry and cannot turn the image into a failed

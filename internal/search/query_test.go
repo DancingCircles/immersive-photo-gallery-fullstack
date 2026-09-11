@@ -27,6 +27,15 @@ func TestPlanGroupsCompactChineseQueryByConcept(t *testing.T) {
 	}
 }
 
+func TestShouldPreferSemanticForDescriptiveQueries(t *testing.T) {
+	if ShouldPreferSemantic("沙漠") {
+		t.Fatal("short direct keyword should stay lexical-first")
+	}
+	if !ShouldPreferSemantic("有倒影的蓝绿色高山湖泊") || !ShouldPreferSemantic("城市夜晚的孤独感") {
+		t.Fatal("descriptive searches should prefer semantic retrieval")
+	}
+}
+
 func containsTerm(value, term string) bool {
 	for _, item := range split(value) {
 		if item == term {
