@@ -17,6 +17,19 @@ type DeepSeekVisionClient struct {
 	httpClient              *http.Client
 }
 
+// VisionHTTPError keeps provider availability failures retryable for the
+// pre-ingestion gate without leaking a provider-specific client into ingestion.
+type VisionHTTPError struct {
+	StatusCode int
+	Body       string
+}
+
+func (e *VisionHTTPError) Error() string {
+	return fmt.Sprintf("analysis: DeepSeek status %d: %s", e.StatusCode, e.Body)
+}
+
+func (e *VisionHTTPError) HTTPStatusCode() int { return e.StatusCode }
+
 func NewDeepSeekVisionClient(baseURL, apiKey, model string, httpClient *http.Client) (*DeepSeekVisionClient, error) {
 	baseURL, apiKey, model = strings.TrimRight(strings.TrimSpace(baseURL), "/"), strings.TrimSpace(apiKey), strings.TrimSpace(model)
 	if baseURL == "" || apiKey == "" || model == "" {
@@ -32,34 +45,62 @@ func NewDeepSeekVisionClient(baseURL, apiKey, model string, httpClient *http.Cli
 }
 
 func (c *DeepSeekVisionClient) Analyze(ctx context.Context, image Image) (ModelResult, error) {
+	raw, err := c.visionJSON(ctx, Prompt(), image)
+	if err != nil {
+		return ModelResult{}, err
+	}
+	var result ModelResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return ModelResult{}, fmt.Errorf("analysis: decode DeepSeek JSON: %w", err)
+	}
+	return result, nil
+}
+
+// Curate performs the shortlisting pass before ingestion stores any image.
+func (c *DeepSeekVisionClient) Curate(ctx context.Context, image Image) (CurationResult, error) {
+	raw, err := c.visionJSON(ctx, CurationPrompt(), image)
+	if err != nil {
+		return CurationResult{}, err
+	}
+	var result CurationResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return CurationResult{}, fmt.Errorf("analysis: decode DeepSeek curation JSON: %w", err)
+	}
+	if err := validateCurationResult(&result); err != nil {
+		return CurationResult{}, err
+	}
+	return result, nil
+}
+
+func (c *DeepSeekVisionClient) visionJSON(ctx context.Context, prompt string, image Image) ([]byte, error) {
 	payload := map[string]any{
 		"model": c.model, "thinking": map[string]string{"type": "disabled"}, "response_format": map[string]string{"type": "json_object"},
 		"messages": []any{map[string]any{"role": "user", "content": []any{
-			map[string]any{"type": "text", "text": Prompt()},
+			map[string]any{"type": "text", "text": prompt},
 			map[string]any{"type": "image_url", "image_url": map[string]string{"url": "data:" + image.ContentType + ";base64," + base64.StdEncoding.EncodeToString(image.Bytes)}},
 		}}},
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
-		return ModelResult{}, fmt.Errorf("analysis: encode DeepSeek request: %w", err)
+		return nil, fmt.Errorf("analysis: encode DeepSeek request: %w", err)
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(body))
 	if err != nil {
-		return ModelResult{}, fmt.Errorf("analysis: create DeepSeek request: %w", err)
+		return nil, fmt.Errorf("analysis: create DeepSeek request: %w", err)
 	}
 	request.Header.Set("Authorization", "Bearer "+c.apiKey)
 	request.Header.Set("Content-Type", "application/json")
 	response, err := c.httpClient.Do(request)
 	if err != nil {
-		return ModelResult{}, fmt.Errorf("analysis: call DeepSeek: %w", err)
+		return nil, fmt.Errorf("analysis: call DeepSeek: %w", err)
 	}
 	defer response.Body.Close()
 	responseBody, err := io.ReadAll(io.LimitReader(response.Body, 2<<20))
 	if err != nil {
-		return ModelResult{}, fmt.Errorf("analysis: read DeepSeek response: %w", err)
+		return nil, fmt.Errorf("analysis: read DeepSeek response: %w", err)
 	}
 	if response.StatusCode < 200 || response.StatusCode > 299 {
-		return ModelResult{}, fmt.Errorf("analysis: DeepSeek status %d: %s", response.StatusCode, strings.TrimSpace(string(responseBody)))
+		return nil, &VisionHTTPError{StatusCode: response.StatusCode, Body: strings.TrimSpace(string(responseBody))}
 	}
 	var envelope struct {
 		Choices []struct {
@@ -69,16 +110,12 @@ func (c *DeepSeekVisionClient) Analyze(ctx context.Context, image Image) (ModelR
 		} `json:"choices"`
 	}
 	if err := json.Unmarshal(responseBody, &envelope); err != nil {
-		return ModelResult{}, fmt.Errorf("analysis: decode DeepSeek envelope: %w", err)
+		return nil, fmt.Errorf("analysis: decode DeepSeek envelope: %w", err)
 	}
 	if len(envelope.Choices) == 0 || strings.TrimSpace(envelope.Choices[0].Message.Content) == "" {
-		return ModelResult{}, fmt.Errorf("analysis: DeepSeek returned no content")
+		return nil, fmt.Errorf("analysis: DeepSeek returned no content")
 	}
-	var result ModelResult
-	if err := json.Unmarshal([]byte(envelope.Choices[0].Message.Content), &result); err != nil {
-		return ModelResult{}, fmt.Errorf("analysis: decode DeepSeek JSON: %w", err)
-	}
-	return result, nil
+	return []byte(envelope.Choices[0].Message.Content), nil
 }
 
 // Generate sends text only.  Interpretation deliberately consumes the

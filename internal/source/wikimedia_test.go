@@ -59,6 +59,9 @@ func TestWikimediaAdapterRetainsMissingLicenseForRejection(t *testing.T) {
 	if !errors.Is(ingestion.ValidateLicense(page.Records[0]), ingestion.ErrLicenseRejected) {
 		t.Fatalf("missing license record was not rejected by policy: %+v", page.Records[0])
 	}
+	if page.Records[0].LicenseURL != "https://commons.example/a" {
+		t.Fatalf("license URL fallback = %q, want Commons file page", page.Records[0].LicenseURL)
+	}
 }
 
 func TestWikimediaAdapterAcceptsNumericExtensionMetadata(t *testing.T) {

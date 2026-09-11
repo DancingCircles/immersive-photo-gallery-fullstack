@@ -32,3 +32,24 @@ func TestDeepSeekVisionClientPostsImageWithNonThinkingModeAndDecodesFixedJSON(t 
 		t.Fatalf("Analyze = %+v, %v", result, err)
 	}
 }
+
+func TestDeepSeekVisionClientCuratesBeforeIngestion(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		if !strings.Contains(string(body), "普通大头照") || !strings.Contains(string(body), "data:image/jpeg;base64,aW1hZ2U=") {
+			t.Fatalf("request body = %s", body)
+		}
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"{\"accepted\":false,\"reason\":\"普通大头照，缺少环境和创作表达\"}"}}]}`))
+	}))
+	defer server.Close()
+	client, err := NewDeepSeekVisionClient(server.URL, "key", "deepseek-v4-flash-vision-exp", server.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := client.Curate(context.Background(), Image{Bytes: []byte("image"), ContentType: "image/jpeg"})
+
+	if err != nil || result.Accepted || !strings.Contains(result.Reason, "普通大头照") {
+		t.Fatalf("Curate = %+v, %v", result, err)
+	}
+}

@@ -113,10 +113,16 @@ func (a *WikimediaAdapter) List(ctx context.Context, query Query) (Page, error) 
 		if err != nil {
 			return Page{}, fmt.Errorf("source: encode license snapshot: %w", err)
 		}
+		licenseURL := cleanMetadata(metadataText(info.ExtMetadata["LicenseUrl"].Value))
+		// Commons Public Domain files frequently omit a dedicated license URL.
+		// The file page is still the authoritative attribution/licensing record.
+		if licenseURL == "" {
+			licenseURL = info.DescriptionURL
+		}
 		record := ingestion.SourceRecord{
 			Provider: "wikimedia", ExternalID: strconv.FormatInt(item.PageID, 10), Title: wikimediaTitle(item.Title), Description: cleanMetadata(metadataText(info.ExtMetadata["ImageDescription"].Value)), SourceURL: info.DescriptionURL,
 			MediaURL: info.URL, CreatorName: cleanMetadata(metadataText(info.ExtMetadata["Artist"].Value)),
-			LicenseName: normalizeLicense(metadataText(info.ExtMetadata["LicenseShortName"].Value)), LicenseURL: cleanMetadata(metadataText(info.ExtMetadata["LicenseUrl"].Value)),
+			LicenseName: normalizeLicense(metadataText(info.ExtMetadata["LicenseShortName"].Value)), LicenseURL: licenseURL,
 			AttributionText: cleanMetadata(metadataText(info.ExtMetadata["Credit"].Value)), LicenseSnapshot: string(snapshot), RetrievedAt: time.Now().UTC(),
 		}
 		result.Records = append(result.Records, record)

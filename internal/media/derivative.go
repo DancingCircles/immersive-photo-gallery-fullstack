@@ -61,3 +61,35 @@ func CreateDerivatives(sourcePath, outputDir string) ([]Derivative, error) {
 	}
 	return out, nil
 }
+
+// CreateCurationPreview creates a bounded WebP for visual screening. The
+// original is still retained unchanged only after the image passes curation.
+func CreateCurationPreview(sourcePath, outputDir string) (string, error) {
+	f, err := os.Open(sourcePath)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	img, _, err := image.Decode(f)
+	if err != nil {
+		return "", fmt.Errorf("media: decode curation preview: %w", err)
+	}
+	if err := os.MkdirAll(outputDir, 0o700); err != nil {
+		return "", err
+	}
+	preview := resize.Thumbnail(1280, 1280, img, resize.Lanczos3)
+	path := filepath.Join(outputDir, "curation-preview.webp")
+	w, err := os.Create(path)
+	if err != nil {
+		return "", err
+	}
+	err = webp.Encode(w, preview, webp.Options{Quality: 82, Method: 4})
+	closeErr := w.Close()
+	if err != nil {
+		return "", err
+	}
+	if closeErr != nil {
+		return "", closeErr
+	}
+	return path, nil
+}

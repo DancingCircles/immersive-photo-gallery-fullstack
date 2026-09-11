@@ -6,18 +6,18 @@ import (
 	"time"
 )
 
-func TestServiceGeneratesUpToTwelveByScoreThenRotation(t *testing.T) {
-	older := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
-	newer := time.Date(2026, 9, 9, 0, 0, 0, 0, time.UTC)
+func TestServiceGeneratesRecentHighQualityWorksWithoutRandomness(t *testing.T) {
+	now := time.Date(2026, 9, 10, 11, 0, 0, 0, time.UTC)
+	older := now.Add(-6 * 24 * time.Hour)
+	newer := now.Add(-time.Hour)
 	repository := &fakeRepository{candidates: []Candidate{
-		{WorkID: "equal-new", QualityScore: 90, Confidence: .8, CreatedAt: newer},
-		{WorkID: "low", QualityScore: 80},
-		{WorkID: "top", QualityScore: 95},
-		{WorkID: "equal-old", QualityScore: 90, Confidence: .9, CreatedAt: older},
+		{WorkID: "recent-high", QualityScore: 90, Confidence: .8, PublishedAt: newer},
+		{WorkID: "older-top", QualityScore: 100, Confidence: .9, PublishedAt: older},
+		{WorkID: "recent-low", QualityScore: 70, Confidence: .9, PublishedAt: newer},
 	}}
 	service := NewService(repository)
 
-	err := service.Generate(context.Background(), time.Date(2026, 9, 10, 11, 0, 0, 0, time.FixedZone("+8", 8*60*60)))
+	err := service.Generate(context.Background(), now)
 
 	if err != nil {
 		t.Fatal(err)
@@ -25,14 +25,14 @@ func TestServiceGeneratesUpToTwelveByScoreThenRotation(t *testing.T) {
 	if got, want := repository.saved.Date, "2026-09-10"; got != want {
 		t.Fatalf("date = %q, want %q", got, want)
 	}
-	if got, want := repository.saved.Items[0].WorkID, "top"; got != want {
+	if got, want := repository.saved.Items[0].WorkID, "recent-high"; got != want {
 		t.Fatalf("first = %q, want %q", got, want)
 	}
-	if got, want := repository.saved.Items[1].WorkID, "equal-old"; got != want {
+	if got, want := repository.saved.Items[1].WorkID, "recent-low"; got != want {
 		t.Fatalf("second = %q, want %q", got, want)
 	}
-	if len(repository.saved.Items) != 4 {
-		t.Fatalf("items = %d, want 4", len(repository.saved.Items))
+	if len(repository.saved.Items) != 3 {
+		t.Fatalf("items = %d, want 3", len(repository.saved.Items))
 	}
 }
 
@@ -58,7 +58,7 @@ type fakeRepository struct {
 	saveCalls  int
 }
 
-func (f *fakeRepository) Candidates(context.Context, string) ([]Candidate, error) {
+func (f *fakeRepository) Candidates(context.Context, time.Time) ([]Candidate, error) {
 	return f.candidates, nil
 }
 func (f *fakeRepository) Save(_ context.Context, date string, items []Item) error {

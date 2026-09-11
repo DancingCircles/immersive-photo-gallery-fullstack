@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/analysis"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/config"
@@ -68,6 +69,7 @@ func main() {
 	var analysisWorkflow *analysis.Workflow
 	var analysisRepository *postgres.AnalysisRepository
 	var deepseek *analysis.DeepSeekVisionClient
+	var exhibitionGate ingestion.ExhibitionGate
 	if cfg.Enrichment.Enabled {
 		deepseek, err = analysis.NewDeepSeekVisionClient(cfg.Enrichment.DeepSeekBaseURL, cfg.Enrichment.DeepSeekAPIKey, cfg.Enrichment.DeepSeekVisionModel, &http.Client{Timeout: cfg.Enrichment.DeepSeekTimeout})
 		if err != nil {
@@ -85,8 +87,13 @@ func main() {
 			logger.Error("analysis workflow configuration failed", "error", err)
 			os.Exit(1)
 		}
+		exhibitionGate, err = analysis.NewExhibitionCurator(deepseek)
+		if err != nil {
+			logger.Error("exhibition curation configuration failed", "error", err)
+			os.Exit(1)
+		}
 	}
-	processor, err := ingestion.NewService(ingestion.ServiceConfig{TempDir: cfg.Ingestion.TempDir, RetryPolicy: policy}, ingestion.NewHTTPDownloader(nil), ingestion.MediaInspector{}, deduplicator, mediaStore, repository)
+	processor, err := ingestion.NewService(ingestion.ServiceConfig{TempDir: cfg.Ingestion.TempDir, RetryPolicy: policy, Gate: exhibitionGate}, ingestion.NewHTTPDownloader(nil), ingestion.MediaInspector{}, deduplicator, mediaStore, repository)
 	if err != nil {
 		logger.Error("ingestion service configuration failed", "error", err)
 		os.Exit(1)
@@ -113,6 +120,7 @@ func main() {
 			},
 		)
 	}
+	recommendationService := recommendation.NewService(postgres.NewRecommendationRepository(pool))
 	if cfg.Daily.Enabled {
 		adapter, err := source.NewWikimediaAdapterWithUserAgent("", cfg.Daily.WikimediaUserAgent, nil)
 		if err != nil {
@@ -124,9 +132,10 @@ func main() {
 			logger.Error("daily curator configuration failed", "error", err)
 			os.Exit(1)
 		}
-		go daily.Run(ctx, curator, logger)
+		go daily.Run(ctx, curator, logger, func(ctx context.Context, completedAt time.Time) error {
+			return recommendationService.Generate(ctx, completedAt)
+		})
 	}
-	go recommendation.Run(ctx, recommendation.NewService(postgres.NewRecommendationRepository(pool)), logger)
 
 	if err := runner.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
 		logger.Error("worker stopped unexpectedly", "error", err)

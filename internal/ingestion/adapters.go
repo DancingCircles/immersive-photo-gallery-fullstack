@@ -19,13 +19,16 @@ const DefaultPerceptualDistance = 5
 
 // HTTPDownloader stores a single media response inside the caller's temporary
 // workspace. Workspace cleanup remains owned by Service.
-type HTTPDownloader struct{ client *http.Client }
+type HTTPDownloader struct {
+	client *http.Client
+	pacer  *AdaptivePacer
+}
 
 func NewHTTPDownloader(client *http.Client) *HTTPDownloader {
 	if client == nil {
 		client = &http.Client{Timeout: 2 * time.Minute}
 	}
-	return &HTTPDownloader{client: client}
+	return &HTTPDownloader{client: client, pacer: NewAdaptivePacer()}
 }
 
 func (d *HTTPDownloader) Download(ctx context.Context, source SourceRecord, destinationDir string) (string, error) {
@@ -39,6 +42,9 @@ func (d *HTTPDownloader) Download(ctx context.Context, source SourceRecord, dest
 	if (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
 		return "", fmt.Errorf("ingestion: invalid media URL")
 	}
+	if err := d.pacer.Wait(ctx); err != nil {
+		return "", fmt.Errorf("ingestion: wait for source pacing: %w", err)
+	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, parsed.String(), nil)
 	if err != nil {
 		return "", fmt.Errorf("ingestion: create media request: %w", err)
@@ -50,8 +56,13 @@ func (d *HTTPDownloader) Download(ctx context.Context, source SourceRecord, dest
 	}
 	defer response.Body.Close()
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
-		return "", &HTTPError{StatusCode: response.StatusCode, RetryAfter: parseRetryAfter(response.Header.Get("Retry-After"), time.Now()), Err: fmt.Errorf("media response status %s", response.Status)}
+		retryAfter := parseRetryAfter(response.Header.Get("Retry-After"), time.Now())
+		if response.StatusCode == http.StatusTooManyRequests {
+			d.pacer.RateLimited(retryAfter)
+		}
+		return "", &HTTPError{StatusCode: response.StatusCode, RetryAfter: retryAfter, Err: fmt.Errorf("media response status %s", response.Status)}
 	}
+	d.pacer.Succeeded()
 
 	extension := filepath.Ext(parsed.Path)
 	if extension == "" || len(extension) > 10 {

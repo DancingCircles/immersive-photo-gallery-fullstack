@@ -77,6 +77,15 @@ func TestPromptDefinesSixCriteriaAndJSONContract(t *testing.T) {
 	}
 }
 
+func TestCurationPromptProtectsAuthoredPortraitureAndRejectsOrdinaryHeadshots(t *testing.T) {
+	prompt := CurationPrompt()
+	for _, required := range []string{"人物都可以入选", "普通大头照", "单纯摆拍写真", "孤立昆虫/蚂蝗", "accepted", "reason"} {
+		if !strings.Contains(prompt, required) {
+			t.Errorf("curation prompt missing %q", required)
+		}
+	}
+}
+
 type fakeClient struct {
 	result ModelResult
 	err    error

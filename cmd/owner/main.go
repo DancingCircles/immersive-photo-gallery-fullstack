@@ -10,11 +10,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/DancingCircles/immersive-photo-gallery-api/internal/analysis"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/config"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/daily"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/ingestion"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/postgres"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/source"
+	"github.com/DancingCircles/immersive-photo-gallery-api/internal/storage"
 )
 
 func main() {
@@ -56,12 +58,88 @@ func run(ctx context.Context, args []string, output io.Writer) error {
 	case "jobs":
 		return retryJob(ctx, repository, args[1:], output)
 	case "works":
+		if len(args) > 1 && args[1] == "curate" {
+			return curateWorks(ctx, cfg, repository, args[2:], output)
+		}
 		return setWorkStatus(ctx, repository, args[1:], output)
 	case "rejections":
 		return inspectRejections(ctx, repository, args[1:], output)
 	default:
 		return fmt.Errorf("unknown command %q", args[0])
 	}
+}
+
+func curateWorks(ctx context.Context, cfg config.Config, repository *postgres.IngestionRepository, args []string, output io.Writer) error {
+	flags := flag.NewFlagSet("works curate", flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	limit := flags.Int("limit", 100, "published works to review (1-1000)")
+	apply := flags.Bool("apply", false, "delete AI-rejected works and their media")
+	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	if !cfg.Enrichment.Enabled {
+		return fmt.Errorf("ENRICHMENT_ENABLED must be true for works curate")
+	}
+	if cfg.Ingestion.MinIOEndpoint == "" {
+		return fmt.Errorf("MINIO_ENDPOINT and MINIO_BUCKET are required for works curate")
+	}
+	client, err := analysis.NewDeepSeekVisionClient(cfg.Enrichment.DeepSeekBaseURL, cfg.Enrichment.DeepSeekAPIKey, cfg.Enrichment.DeepSeekVisionModel, nil)
+	if err != nil {
+		return err
+	}
+	objects, err := storage.NewMinIO(cfg.Ingestion.MinIOEndpoint, cfg.Ingestion.MinIOBucket, cfg.Ingestion.MinIOAccessKey, cfg.Ingestion.MinIOSecretKey, cfg.Ingestion.MinIOUseSSL)
+	if err != nil {
+		return err
+	}
+	candidates, err := repository.ListPublishedCurationCandidates(ctx, *limit)
+	if err != nil {
+		return err
+	}
+	kept, rejected := 0, 0
+	for _, candidate := range candidates {
+		body, object, err := objects.Open(ctx, candidate.ObjectKey)
+		if err != nil {
+			return fmt.Errorf("open %s: %w", candidate.PublicID, err)
+		}
+		bytes, readErr := io.ReadAll(body)
+		closeErr := body.Close()
+		if readErr != nil {
+			return fmt.Errorf("read %s: %w", candidate.PublicID, readErr)
+		}
+		if closeErr != nil {
+			return fmt.Errorf("close %s: %w", candidate.PublicID, closeErr)
+		}
+		contentType := candidate.ContentType
+		if object.ContentType != "" {
+			contentType = object.ContentType
+		}
+		decision, err := client.Curate(ctx, analysis.Image{Bytes: bytes, ContentType: contentType})
+		if err != nil {
+			return fmt.Errorf("curate %s: %w", candidate.PublicID, err)
+		}
+		if decision.Accepted {
+			kept++
+			fprintf(output, "keep work=%s reason=%s\n", candidate.PublicID, decision.Reason)
+			continue
+		}
+		rejected++
+		fprintf(output, "reject work=%s reason=%s\n", candidate.PublicID, decision.Reason)
+		if !*apply {
+			continue
+		}
+		keys, err := repository.PurgeCurationRejectedWork(ctx, candidate.PublicID)
+		if err != nil {
+			return err
+		}
+		for _, key := range keys {
+			if err := objects.Delete(ctx, key); err != nil {
+				return fmt.Errorf("deleted work=%s from database but could not delete object %s: %w", candidate.PublicID, key, err)
+			}
+		}
+		fprintf(output, "deleted work=%s objects=%d\n", candidate.PublicID, len(keys))
+	}
+	fprintf(output, "reviewed=%d kept=%d rejected=%d applied=%t\n", len(candidates), kept, rejected, *apply)
+	return nil
 }
 
 func runDailySource(ctx context.Context, cfg config.Config, repository *postgres.IngestionRepository, args []string, output io.Writer) error {
@@ -209,6 +287,7 @@ func printUsage(output io.Writer) {
 	fprintln(output, "owner source daily run [--date YYYY-MM-DD]")
 	fprintln(output, "owner jobs retry --id <uuid>")
 	fprintln(output, "owner works publish|unpublish --id <public-id>")
+	fprintln(output, "owner works curate [--limit 100] [--apply]")
 	fprintln(output, "owner rejections inspect [--limit 20]")
 }
 

@@ -19,6 +19,7 @@ var (
 	ErrNoJob               = errors.New("ingestion: no claimable job")
 	ErrInvalidAttempt      = errors.New("ingestion: invalid attempt count")
 	ErrInvalidRetryPolicy  = errors.New("ingestion: invalid retry policy")
+	ErrCurationRejected    = errors.New("ingestion: rejected by exhibition curation")
 )
 
 const (

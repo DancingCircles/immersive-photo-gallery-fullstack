@@ -8,40 +8,45 @@ import (
 	"time"
 )
 
-const dailyLimit = 12
+const (
+	dailyLimit       = 12
+	recentWorkWindow = 7 * 24 * time.Hour
+)
 
 type Candidate struct {
 	WorkID       string
 	QualityScore float64
 	Confidence   float64
-	CreatedAt    time.Time
+	PublishedAt  time.Time
 }
 type Item struct{ WorkID, Reason string }
 type Repository interface {
-	Candidates(context.Context, string) ([]Candidate, error)
+	Candidates(context.Context, time.Time) ([]Candidate, error)
 	Save(context.Context, string, []Item) error
 }
 type Service struct{ repository Repository }
 
 func NewService(repository Repository) *Service { return &Service{repository: repository} }
 
-// Generate saves a date-specific snapshot. Higher scores win; only score ties
-// rotate by least recent inclusion, keeping the rule predictable for curation.
+// Generate creates an immutable daily recommendation from work published in
+// the previous seven days. Newness is weighted above quality, with confidence
+// and publication time used only as stable tiebreakers.
 func (s *Service) Generate(ctx context.Context, date time.Time) error {
 	dateString := date.Format("2006-01-02")
-	candidates, err := s.repository.Candidates(ctx, dateString)
+	candidates, err := s.repository.Candidates(ctx, date.Add(-recentWorkWindow))
 	if err != nil {
 		return err
 	}
 	sort.SliceStable(candidates, func(i, j int) bool {
-		if candidates[i].QualityScore != candidates[j].QualityScore {
-			return candidates[i].QualityScore > candidates[j].QualityScore
+		left, right := recommendationPriority(candidates[i], date), recommendationPriority(candidates[j], date)
+		if left != right {
+			return left > right
 		}
 		if candidates[i].Confidence != candidates[j].Confidence {
 			return candidates[i].Confidence > candidates[j].Confidence
 		}
-		if !candidates[i].CreatedAt.Equal(candidates[j].CreatedAt) {
-			return candidates[i].CreatedAt.Before(candidates[j].CreatedAt)
+		if !candidates[i].PublishedAt.Equal(candidates[j].PublishedAt) {
+			return candidates[i].PublishedAt.After(candidates[j].PublishedAt)
 		}
 		return candidates[i].WorkID < candidates[j].WorkID
 	})
@@ -56,4 +61,13 @@ func (s *Service) Generate(ctx context.Context, date time.Time) error {
 		items = append(items, Item{WorkID: candidate.WorkID, Reason: fmt.Sprintf("今日精选，评分 %.1f", candidate.QualityScore)})
 	}
 	return s.repository.Save(ctx, dateString, items)
+}
+
+func recommendationPriority(candidate Candidate, now time.Time) float64 {
+	age := now.Sub(candidate.PublishedAt)
+	if age < 0 {
+		age = 0
+	}
+	freshness := 1 - min(float64(age)/float64(recentWorkWindow), 1)
+	return freshness*60 + candidate.QualityScore*.4
 }

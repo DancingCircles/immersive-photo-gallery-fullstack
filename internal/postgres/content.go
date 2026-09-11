@@ -64,7 +64,7 @@ func (r *ContentRepository) GetWork(ctx context.Context, id string) (content.Wor
 			analysis.tags, COALESCE(interpretation.content,analysis.summary), analysis.rubric_version, w.description,
 			COALESCE(interpretation.localized_title,''), COALESCE(interpretation.localized_description,''),
 			attribution.creator_name, attribution.creator_url, attribution.source_url,
-			attribution.license_name, attribution.license_url
+			attribution.license_name, COALESCE(NULLIF(attribution.license_url, ''), attribution.source_url)
 		FROM works w
 		JOIN work_assets display ON display.work_id = w.id AND display.kind = 'display'
 		JOIN work_analyses analysis ON analysis.work_id = w.id
@@ -108,7 +108,15 @@ func (r *ContentRepository) GetRecommendation(ctx context.Context, date string) 
 
 // GetCurrentRecommendation returns the latest published recommendation snapshot.
 func (r *ContentRepository) GetCurrentRecommendation(ctx context.Context) (content.Recommendation, error) {
-	return r.recommendation(ctx, "TRUE")
+	// Restrict the item query to one snapshot. Ordering the joined rows alone
+	// would also return every older published snapshot, which violates the
+	// public endpoint's 12-item invariant once history exists.
+	return r.recommendation(ctx, `r.id = (
+		SELECT id FROM recommendations
+		WHERE status = 'published'
+		ORDER BY published_at DESC, id DESC
+		LIMIT 1
+	)`)
 }
 
 func (r *ContentRepository) recommendation(ctx context.Context, condition string, args ...any) (content.Recommendation, error) {

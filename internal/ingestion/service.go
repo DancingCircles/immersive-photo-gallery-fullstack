@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
+	medialib "github.com/DancingCircles/immersive-photo-gallery-api/internal/media"
 	"github.com/google/uuid"
 )
 
@@ -16,6 +18,7 @@ const (
 	RejectionInvalidMedia        = "INVALID_MEDIA"
 	RejectionExactDuplicate      = "EXACT_DUPLICATE"
 	RejectionPerceptualDuplicate = "PERCEPTUAL_DUPLICATE"
+	RejectionCurationRejected    = "CURATION_REJECTED"
 )
 
 type Downloader interface {
@@ -30,6 +33,19 @@ type Deduplicator interface {
 type Store interface {
 	Store(context.Context, string, InspectedMedia) (StoreResult, error)
 	Delete(context.Context, []MediaObject) error
+}
+
+// ExhibitionGate reviews a validated local image before it is stored or made
+// into a work. A rejected image never reaches object storage or the works
+// table. Model outages are returned as errors so the normal retry policy can
+// decide what to do; an unavailable gate must not silently lower quality.
+type ExhibitionGate interface {
+	Review(context.Context, string, string) (CurationDecision, error)
+}
+
+type CurationDecision struct {
+	Accepted bool
+	Reason   string
 }
 
 // CompletionAnalyzer observes a completed ingestion. It must persist its own
@@ -56,6 +72,7 @@ type ServiceConfig struct {
 	Workspace   WorkspaceManager
 	NewWorkID   func() string
 	Analyzer    CompletionAnalyzer
+	Gate        ExhibitionGate
 }
 
 type Service struct {
@@ -69,6 +86,7 @@ type Service struct {
 	repository   JobRepository
 	newWorkID    func() string
 	analyzer     CompletionAnalyzer
+	gate         ExhibitionGate
 }
 
 func NewService(config ServiceConfig, downloader Downloader, inspector Inspector, deduplicator Deduplicator, store Store, repository JobRepository) (*Service, error) {
@@ -87,7 +105,7 @@ func NewService(config ServiceConfig, downloader Downloader, inspector Inspector
 	if config.NewWorkID == nil {
 		config.NewWorkID = uuid.NewString
 	}
-	return &Service{tempDir: config.TempDir, policy: config.RetryPolicy, workspace: config.Workspace, downloader: downloader, inspector: inspector, deduplicator: deduplicator, store: store, repository: repository, newWorkID: config.NewWorkID, analyzer: config.Analyzer}, nil
+	return &Service{tempDir: config.TempDir, policy: config.RetryPolicy, workspace: config.Workspace, downloader: downloader, inspector: inspector, deduplicator: deduplicator, store: store, repository: repository, newWorkID: config.NewWorkID, analyzer: config.Analyzer, gate: config.Gate}, nil
 }
 
 // StoreFailure preserves the objects uploaded by a failed store attempt for
@@ -154,6 +172,23 @@ func (s *Service) Process(ctx context.Context, job Job) (returnedErr error) {
 			return rejectSafely(RejectionPerceptualDuplicate, err)
 		}
 		return s.handleFailure(ctx, job, err)
+	}
+	if s.gate != nil {
+		previewPath, err := medialib.CreateCurationPreview(media.TempPath, filepath.Join(dir, "curation-preview"))
+		if err != nil {
+			return rejectSafely(RejectionInvalidMedia, errors.Join(ErrInvalidMedia, err))
+		}
+		decision, err := s.gate.Review(ctx, previewPath, "image/webp")
+		if err != nil {
+			return s.handleFailure(ctx, job, err)
+		}
+		if !decision.Accepted {
+			reason := strings.TrimSpace(decision.Reason)
+			if reason == "" {
+				reason = "not selected for exhibition"
+			}
+			return rejectSafely(RejectionCurationRejected, fmt.Errorf("%w: %s", ErrCurationRejected, reason))
+		}
 	}
 	workID := s.newWorkID()
 	stored, err := s.store.Store(ctx, workID, media)

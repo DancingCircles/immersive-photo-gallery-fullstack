@@ -3,6 +3,9 @@ package ingestion
 import (
 	"context"
 	"errors"
+	"image"
+	"image/color"
+	"image/png"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -120,6 +123,48 @@ func TestProcessRejectsDuplicateBeforeStore(t *testing.T) {
 	}
 	if repository.rejection == nil || repository.rejection.ReasonCode != RejectionExactDuplicate {
 		t.Fatalf("rejection = %+v, want exact duplicate rejection", repository.rejection)
+	}
+}
+
+func TestProcessRejectsCurationFailureBeforeStore(t *testing.T) {
+	repository := &recordingRepository{}
+	store := &recordingStore{}
+	service := newTestService(t, &recordingDownloader{t: t}, &recordingInspector{media: InspectedMedia{SHA256: "unique", ContentType: "image/jpeg"}}, &recordingDeduplicator{}, store, repository, nil)
+	gate := &recordingGate{decision: CurationDecision{Accepted: false, Reason: "普通摆拍肖像，缺少环境和叙事"}}
+	service.gate = gate
+
+	err := service.Process(context.Background(), claimedJob())
+
+	if !errors.Is(err, ErrCurationRejected) {
+		t.Fatalf("Process() error = %v, want curation rejection", err)
+	}
+	if !gate.called {
+		t.Fatal("exhibition gate was not called")
+	}
+	if gate.contentType != "image/webp" {
+		t.Fatalf("curation content type = %q, want image/webp preview", gate.contentType)
+	}
+	if store.called || repository.completed != nil {
+		t.Fatal("rejected image reached object storage or work completion")
+	}
+	if repository.rejection == nil || repository.rejection.ReasonCode != RejectionCurationRejected {
+		t.Fatalf("rejection = %+v, want curation rejection", repository.rejection)
+	}
+}
+
+func TestProcessRetriesTemporaryCurationFailureBeforeStore(t *testing.T) {
+	repository := &recordingRepository{}
+	store := &recordingStore{}
+	service := newTestService(t, &recordingDownloader{t: t}, &recordingInspector{media: InspectedMedia{SHA256: "unique", ContentType: "image/jpeg"}}, &recordingDeduplicator{}, store, repository, nil)
+	service.gate = &recordingGate{err: &HTTPError{StatusCode: 503}}
+
+	err := service.Process(context.Background(), claimedJob())
+
+	if err == nil || repository.retry == nil || repository.retry.State != Queued {
+		t.Fatalf("Process = %v, retry = %+v; want queued retry", err, repository.retry)
+	}
+	if store.called || repository.rejection != nil {
+		t.Fatal("temporary curation failure reached storage or terminal rejection")
 	}
 }
 
@@ -301,8 +346,18 @@ func (d *recordingDownloader) Download(_ context.Context, _ SourceRecord, destin
 		return "", d.err
 	}
 	path := filepath.Join(destinationDir, "original.jpg")
-	if err := os.WriteFile(path, []byte("download"), 0o600); err != nil {
-		d.t.Fatalf("write fake download: %v", err)
+	file, err := os.Create(path)
+	if err != nil {
+		d.t.Fatalf("create fake image: %v", err)
+	}
+	imageData := image.NewRGBA(image.Rect(0, 0, 2, 2))
+	imageData.Set(0, 0, color.RGBA{R: 20, G: 40, B: 60, A: 255})
+	if err := png.Encode(file, imageData); err != nil {
+		_ = file.Close()
+		d.t.Fatalf("encode fake image: %v", err)
+	}
+	if err := file.Close(); err != nil {
+		d.t.Fatalf("close fake image: %v", err)
 	}
 	return path, nil
 }
@@ -321,6 +376,22 @@ func (i *recordingInspector) Inspect(_ context.Context, path string) (InspectedM
 type recordingDeduplicator struct{ err error }
 
 func (d *recordingDeduplicator) Check(context.Context, InspectedMedia) error { return d.err }
+
+type recordingGate struct {
+	decision    CurationDecision
+	err         error
+	called      bool
+	contentType string
+}
+
+func (g *recordingGate) Review(_ context.Context, path, contentType string) (CurationDecision, error) {
+	g.called = true
+	g.contentType = contentType
+	if path == "" || contentType == "" {
+		return CurationDecision{}, errors.New("missing inspected image")
+	}
+	return g.decision, g.err
+}
 
 type recordingStore struct {
 	called  bool

@@ -69,6 +69,9 @@ func TestRecommendationRepositoryGeneratesReadablePartialSnapshot(t *testing.T) 
 	if err := service.Generate(ctx, time.Date(2026, 9, 10, 0, 0, 0, 0, time.UTC)); err != nil {
 		t.Fatal(err)
 	}
+	if err := service.Generate(ctx, time.Date(2026, 9, 11, 0, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
 	current, err := content.NewService(postgres.NewContentRepository(pool)).GetCurrentRecommendation(ctx)
 	if err != nil {
 		t.Fatal(err)

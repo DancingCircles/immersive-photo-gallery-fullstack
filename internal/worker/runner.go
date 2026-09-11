@@ -47,7 +47,7 @@ func NewRunner(repository ingestion.JobRepository, processor Processor, concurre
 	}
 	return &Runner{
 		repository: repository, processor: processor, concurrency: concurrency, logger: logger,
-		owner: fmt.Sprintf("worker-%d", os.Getpid()), lease: time.Minute, poll: 250 * time.Millisecond, jobDelay: 2 * time.Second,
+		owner: fmt.Sprintf("worker-%d", os.Getpid()), lease: time.Minute, poll: 250 * time.Millisecond, jobDelay: 250 * time.Millisecond,
 	}
 }
 

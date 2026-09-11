@@ -234,7 +234,117 @@ func (r *IngestionRepository) Reject(ctx context.Context, rejection ingestion.Re
 	if _, err = tx.Exec(ctx, `UPDATE ingestion_jobs SET state='rejected',lease_owner=NULL,lease_until=NULL WHERE id=$1`, rejection.JobID); err != nil {
 		return fmt.Errorf("postgres: reject job: %w", err)
 	}
+	if _, err = tx.Exec(ctx, `UPDATE source_items SET state='rejected' WHERE id=$1`, sourceID); err != nil {
+		return fmt.Errorf("postgres: reject source: %w", err)
+	}
 	return tx.Commit(ctx)
+}
+
+// CurationCandidate is an already-published work that can be re-evaluated by
+// the current exhibition gate without exposing object-store details publicly.
+type CurationCandidate struct {
+	PublicID, ObjectKey, ContentType string
+}
+
+func (r *IngestionRepository) ListPublishedCurationCandidates(ctx context.Context, limit int) ([]CurationCandidate, error) {
+	if limit < 1 || limit > 1000 {
+		return nil, fmt.Errorf("postgres: curation limit must be between 1 and 1000")
+	}
+	rows, err := r.pool.Query(ctx, `SELECT work.public_id,asset.object_key,
+		CASE WHEN asset.format='jpg' THEN 'image/jpeg' ELSE 'image/' || asset.format END
+		FROM works work JOIN work_assets asset ON asset.work_id=work.id AND asset.kind='original'
+		WHERE work.status='published' ORDER BY work.published_at DESC,work.public_id DESC LIMIT $1`, limit)
+	if err != nil {
+		return nil, fmt.Errorf("postgres: list published curation candidates: %w", err)
+	}
+	defer rows.Close()
+	candidates := make([]CurationCandidate, 0, limit)
+	for rows.Next() {
+		var candidate CurationCandidate
+		if err := rows.Scan(&candidate.PublicID, &candidate.ObjectKey, &candidate.ContentType); err != nil {
+			return nil, fmt.Errorf("postgres: scan curation candidate: %w", err)
+		}
+		candidates = append(candidates, candidate)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("postgres: iterate curation candidates: %w", err)
+	}
+	return candidates, nil
+}
+
+// PurgeCurationRejectedWork removes a rejected work and all three of its media
+// objects from the gallery's persistence graph. The source record remains as a
+// rejected audit trail, preventing the same provider item from being queued
+// again.
+func (r *IngestionRepository) PurgeCurationRejectedWork(ctx context.Context, publicID string) ([]string, error) {
+	if strings.TrimSpace(publicID) == "" {
+		return nil, fmt.Errorf("postgres: public work id is required")
+	}
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("postgres: begin curation purge: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	var workID, sourceID string
+	err = tx.QueryRow(ctx, `SELECT work.id,asset.source_item_id FROM works work
+		JOIN work_assets asset ON asset.work_id=work.id AND asset.kind='original'
+		WHERE work.public_id=$1 AND work.status='published' FOR UPDATE OF work`, publicID).Scan(&workID, &sourceID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, fmt.Errorf("postgres: published work not found")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("postgres: find curation purge work: %w", err)
+	}
+	rows, err := tx.Query(ctx, `SELECT object_key FROM work_assets WHERE work_id=$1 ORDER BY kind`, workID)
+	if err != nil {
+		return nil, fmt.Errorf("postgres: list curation purge objects: %w", err)
+	}
+	keys := make([]string, 0, 3)
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("postgres: scan curation purge object: %w", err)
+		}
+		keys = append(keys, key)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, fmt.Errorf("postgres: iterate curation purge objects: %w", err)
+	}
+	rows.Close()
+	var attempts int
+	if err = tx.QueryRow(ctx, `SELECT attempt_count FROM ingestion_jobs WHERE source_item_id=$1 FOR UPDATE`, sourceID).Scan(&attempts); err != nil {
+		return nil, fmt.Errorf("postgres: find curation purge job: %w", err)
+	}
+	for _, statement := range []string{
+		`DELETE FROM recommendation_items WHERE work_id=$1`,
+		`DELETE FROM work_tags WHERE work_id=$1`,
+		`DELETE FROM work_enrichment_jobs WHERE work_id=$1`,
+		`DELETE FROM work_interpretations WHERE work_id=$1`,
+		`DELETE FROM work_analysis_failures WHERE work_id=$1`,
+		`DELETE FROM work_analyses WHERE work_id=$1`,
+		`DELETE FROM work_attributions WHERE work_id=$1`,
+		`DELETE FROM work_assets WHERE work_id=$1`,
+		`DELETE FROM works WHERE id=$1`,
+	} {
+		if _, err = tx.Exec(ctx, statement, workID); err != nil {
+			return nil, fmt.Errorf("postgres: curation purge: %w", err)
+		}
+	}
+	if _, err = tx.Exec(ctx, `UPDATE source_items SET state='rejected' WHERE id=$1`, sourceID); err != nil {
+		return nil, fmt.Errorf("postgres: reject purged source: %w", err)
+	}
+	if _, err = tx.Exec(ctx, `UPDATE ingestion_jobs SET state='rejected',lease_owner=NULL,lease_until=NULL WHERE source_item_id=$1`, sourceID); err != nil {
+		return nil, fmt.Errorf("postgres: reject purged job: %w", err)
+	}
+	if _, err = tx.Exec(ctx, `INSERT INTO rejection_records (source_item_id,reason_code,attempt_count) VALUES ($1,$2,$3)`, sourceID, ingestion.RejectionCurationRejected, attempts); err != nil {
+		return nil, fmt.Errorf("postgres: record curation purge: %w", err)
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("postgres: commit curation purge: %w", err)
+	}
+	return keys, nil
 }
 
 // RetryJob requeues a terminally failed job on an explicit owner action.
