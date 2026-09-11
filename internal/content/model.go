@@ -42,8 +42,10 @@ type WorkSummary struct {
 // WorkDetail extends a gallery card with provenance and full AI context.
 type WorkDetail struct {
 	WorkSummary
-	Description string      `json:"description,omitempty"`
-	Attribution Attribution `json:"attribution"`
+	Description          string      `json:"description,omitempty"`
+	LocalizedTitle       string      `json:"localizedTitle,omitempty"`
+	LocalizedDescription string      `json:"localizedDescription,omitempty"`
+	Attribution          Attribution `json:"attribution"`
 }
 
 // CursorPage is a keyset-paginated result. The cursor is opaque to callers.

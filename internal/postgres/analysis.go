@@ -108,9 +108,9 @@ func (r *AnalysisRepository) InterpretationInput(ctx context.Context, workID str
 	return title, description, rubric, nil
 }
 
-func (r *AnalysisRepository) SaveInterpretation(ctx context.Context, workID, content string) error {
-	_, err := r.pool.Exec(ctx, `INSERT INTO work_interpretations (work_id,content,prompt_version,provider,model_version) VALUES ($1,$2,'composition-v1','deepseek',$3)
-		ON CONFLICT (work_id) DO UPDATE SET content=EXCLUDED.content,prompt_version=EXCLUDED.prompt_version,provider=EXCLUDED.provider,model_version=EXCLUDED.model_version,created_at=now()`, workID, content, r.model)
+func (r *AnalysisRepository) SaveInterpretation(ctx context.Context, workID string, interpretation analysis.Interpretation) error {
+	_, err := r.pool.Exec(ctx, `INSERT INTO work_interpretations (work_id,content,localized_title,localized_description,prompt_version,provider,model_version) VALUES ($1,$2,$3,$4,'composition-v2','deepseek',$5)
+		ON CONFLICT (work_id) DO UPDATE SET content=EXCLUDED.content,localized_title=EXCLUDED.localized_title,localized_description=EXCLUDED.localized_description,prompt_version=EXCLUDED.prompt_version,provider=EXCLUDED.provider,model_version=EXCLUDED.model_version,created_at=now()`, workID, interpretation.Content, interpretation.LocalizedTitle, interpretation.LocalizedDescription, r.model)
 	if err != nil {
 		return fmt.Errorf("postgres: save interpretation: %w", err)
 	}

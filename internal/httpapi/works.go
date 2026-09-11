@@ -56,6 +56,10 @@ func workDetailHandler(service *content.Service, imageURL imageURLFunc) http.Han
 
 func publicImageURL(id string) string { return "/v1/works/" + url.PathEscape(id) + "/image" }
 
+func publicThumbnailURL(id string) string {
+	return "/v1/works/" + url.PathEscape(id) + "/thumbnail"
+}
+
 func parseFilters(r *http.Request) (content.WorkFilters, error) {
 	query := r.URL.Query()
 	allowed := map[string]bool{"cursor": true, "limit": true, "query": true, "subject": true, "composition": true, "color": true, "light": true, "orientation": true}

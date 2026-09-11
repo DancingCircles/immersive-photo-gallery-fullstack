@@ -14,6 +14,7 @@ import (
 
 type ImageSource interface {
 	OpenPublishedDisplay(context.Context, string) (io.ReadCloser, storage.Object, error)
+	OpenPublishedThumbnail(context.Context, string) (io.ReadCloser, storage.Object, error)
 }
 
 // NewRouter creates the public API router.
@@ -30,15 +31,17 @@ func newRouter(service *content.Service, images ImageSource, readiness func(cont
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthHandler)
 	mux.Handle("GET /readyz", readyHandler(readiness))
-	var imageURL imageURLFunc
+	var summaryImageURL, detailImageURL imageURLFunc
 	if images != nil {
-		imageURL = publicImageURL
+		summaryImageURL = publicThumbnailURL
+		detailImageURL = publicImageURL
 		mux.Handle("GET /v1/works/{id}/image", workImageHandler(images))
+		mux.Handle("GET /v1/works/{id}/thumbnail", workThumbnailHandler(images))
 	}
-	mux.Handle("GET /v1/works", worksHandler(service, imageURL))
-	mux.Handle("GET /v1/works/{id}", workDetailHandler(service, imageURL))
-	mux.Handle("GET /v1/recommendations/current", currentRecommendationHandler(service, imageURL))
-	mux.Handle("GET /v1/recommendations/{date}", recommendationHandler(service, imageURL))
+	mux.Handle("GET /v1/works", worksHandler(service, summaryImageURL))
+	mux.Handle("GET /v1/works/{id}", workDetailHandler(service, detailImageURL))
+	mux.Handle("GET /v1/recommendations/current", currentRecommendationHandler(service, summaryImageURL))
+	mux.Handle("GET /v1/recommendations/{date}", recommendationHandler(service, summaryImageURL))
 	return withMiddleware(mux, logger)
 }
 

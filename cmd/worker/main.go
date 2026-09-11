@@ -105,11 +105,11 @@ func main() {
 				if err != nil {
 					return err
 				}
-				content, err := analysis.WriteInterpretation(ctx, deepseek, title, description, rubric)
+				interpretation, err := analysis.WriteInterpretation(ctx, deepseek, title, description, rubric)
 				if err != nil {
 					return err
 				}
-				return analysisRepository.SaveInterpretation(ctx, job.WorkID, content)
+				return analysisRepository.SaveInterpretation(ctx, job.WorkID, interpretation)
 			},
 		)
 	}

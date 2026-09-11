@@ -1,17 +1,27 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/content"
+	"github.com/DancingCircles/immersive-photo-gallery-api/internal/storage"
 )
 
 func workImageHandler(source ImageSource) http.HandlerFunc {
+	return workDerivativeHandler(source.OpenPublishedDisplay)
+}
+
+func workThumbnailHandler(source ImageSource) http.HandlerFunc {
+	return workDerivativeHandler(source.OpenPublishedThumbnail)
+}
+
+func workDerivativeHandler(open func(context.Context, string) (io.ReadCloser, storage.Object, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		body, object, err := source.OpenPublishedDisplay(r.Context(), r.PathValue("id"))
+		body, object, err := open(r.Context(), r.PathValue("id"))
 		if errors.Is(err, content.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "WORK_NOT_FOUND", "work was not found", requestID(r.Context()))
 			return

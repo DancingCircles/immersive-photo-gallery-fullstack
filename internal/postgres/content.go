@@ -62,6 +62,7 @@ func (r *ContentRepository) GetWork(ctx context.Context, id string) (content.Wor
 		SELECT w.status, w.public_id, w.title, display.url, display.width, display.height, display.format,
 			w.photographer_name, w.published_at, analysis.quality_score, analysis.confidence,
 			analysis.tags, COALESCE(interpretation.content,analysis.summary), analysis.rubric_version, w.description,
+			COALESCE(interpretation.localized_title,''), COALESCE(interpretation.localized_description,''),
 			attribution.creator_name, attribution.creator_url, attribution.source_url,
 			attribution.license_name, attribution.license_url
 		FROM works w
@@ -78,6 +79,7 @@ func (r *ContentRepository) GetWork(ctx context.Context, id string) (content.Wor
 		&status, &detail.ID, &detail.Title, &detail.Image.URL, &detail.Image.Width, &detail.Image.Height, &detail.Image.Format,
 		&detail.Photographer, &detail.PublishedAt, &detail.Analysis.QualityScore, &detail.Analysis.Confidence,
 		&rawTags, &detail.Analysis.Summary, &detail.Analysis.RubricVersion, &detail.Description,
+		&detail.LocalizedTitle, &detail.LocalizedDescription,
 		&detail.Attribution.CreatorName, &detail.Attribution.CreatorURL, &detail.Attribution.SourceURL,
 		&detail.Attribution.LicenseName, &detail.Attribution.LicenseURL,
 	)
@@ -112,13 +114,13 @@ func (r *ContentRepository) GetCurrentRecommendation(ctx context.Context) (conte
 func (r *ContentRepository) recommendation(ctx context.Context, condition string, args ...any) (content.Recommendation, error) {
 	query := `
 		SELECT r.recommendation_date::text, r.created_at, item.position, item.reason,
-			w.public_id, w.title, display.url, display.width, display.height, display.format,
+			w.public_id, w.title, thumbnail.url, thumbnail.width, thumbnail.height, thumbnail.format,
 			w.photographer_name, w.published_at, analysis.quality_score, analysis.confidence,
 			analysis.tags, COALESCE(interpretation.content,analysis.summary), analysis.rubric_version
 		FROM recommendations r
 		JOIN recommendation_items item ON item.recommendation_id = r.id
 		JOIN works w ON w.id = item.work_id AND w.status = 'published'
-		JOIN work_assets display ON display.work_id = w.id AND display.kind = 'display'
+		JOIN work_assets thumbnail ON thumbnail.work_id = w.id AND thumbnail.kind = 'thumbnail'
 		JOIN work_analyses analysis ON analysis.work_id = w.id
 		LEFT JOIN work_interpretations interpretation ON interpretation.work_id = w.id
 		WHERE r.status = 'published' AND ` + condition + `
@@ -157,11 +159,11 @@ func (r *ContentRepository) recommendation(ctx context.Context, condition string
 
 func listWorksQuery(filters content.WorkFilters) (string, []any, error) {
 	const selectWorks = `
-		SELECT w.public_id, w.title, display.url, display.width, display.height, display.format,
+		SELECT w.public_id, w.title, thumbnail.url, thumbnail.width, thumbnail.height, thumbnail.format,
 			w.photographer_name, w.published_at, analysis.quality_score, analysis.confidence,
 			analysis.tags, COALESCE(interpretation.content,analysis.summary), analysis.rubric_version
 		FROM works w
-		JOIN work_assets display ON display.work_id = w.id AND display.kind = 'display'
+		JOIN work_assets thumbnail ON thumbnail.work_id = w.id AND thumbnail.kind = 'thumbnail'
 		JOIN work_analyses analysis ON analysis.work_id = w.id
 		LEFT JOIN work_interpretations interpretation ON interpretation.work_id = w.id
 		WHERE w.status = 'published'`

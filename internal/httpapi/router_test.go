@@ -29,19 +29,24 @@ func TestHealthAndReadiness(t *testing.T) {
 	}
 }
 
-func TestRouterServesOnlyPublishedDisplayImageAndReturnsPublicImageURL(t *testing.T) {
+func TestRouterServesPublishedRenditionsForSummariesAndDetails(t *testing.T) {
 	service := content.NewService(&imageRepository{})
 	router := NewRouterWithImages(service, fakeImageSource{}, func(context.Context) error { return nil }, slog.Default())
 
 	works := httptest.NewRecorder()
 	router.ServeHTTP(works, httptest.NewRequest(http.MethodGet, "/v1/works", nil))
-	if works.Code != http.StatusOK || !strings.Contains(works.Body.String(), `"url":"/v1/works/work-1/image"`) {
+	if works.Code != http.StatusOK || !strings.Contains(works.Body.String(), `"url":"/v1/works/work-1/thumbnail"`) {
 		t.Fatalf("works = %d/%s", works.Code, works.Body.String())
 	}
 	image := httptest.NewRecorder()
 	router.ServeHTTP(image, httptest.NewRequest(http.MethodGet, "/v1/works/work-1/image", nil))
 	if image.Code != http.StatusOK || image.Header().Get("Content-Type") != "image/webp" || image.Header().Get("Access-Control-Allow-Origin") != "*" || image.Body.String() != "display-bytes" {
 		t.Fatalf("image = %d/%q/%q", image.Code, image.Header().Get("Content-Type"), image.Body.String())
+	}
+	thumbnail := httptest.NewRecorder()
+	router.ServeHTTP(thumbnail, httptest.NewRequest(http.MethodGet, "/v1/works/work-1/thumbnail", nil))
+	if thumbnail.Code != http.StatusOK || thumbnail.Body.String() != "thumbnail-bytes" {
+		t.Fatalf("thumbnail = %d/%q", thumbnail.Code, thumbnail.Body.String())
 	}
 }
 
@@ -92,4 +97,8 @@ type fakeImageSource struct{}
 
 func (fakeImageSource) OpenPublishedDisplay(context.Context, string) (io.ReadCloser, storage.Object, error) {
 	return io.NopCloser(strings.NewReader("display-bytes")), storage.Object{ContentType: "image/webp", Size: 13}, nil
+}
+
+func (fakeImageSource) OpenPublishedThumbnail(context.Context, string) (io.ReadCloser, storage.Object, error) {
+	return io.NopCloser(strings.NewReader("thumbnail-bytes")), storage.Object{ContentType: "image/webp", Size: 15}, nil
 }
