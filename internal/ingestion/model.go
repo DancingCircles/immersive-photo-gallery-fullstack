@@ -23,6 +23,8 @@ type SourceRecord struct {
 	ID              string
 	Provider        string
 	ExternalID      string
+	Title           string
+	Description     string
 	SourceURL       string
 	MediaURL        string
 	CreatorName     string

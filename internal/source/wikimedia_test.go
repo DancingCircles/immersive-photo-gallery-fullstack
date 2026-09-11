@@ -19,7 +19,7 @@ func TestWikimediaAdapterConvertsFileMetadataAndContinuation(t *testing.T) {
 			t.Fatalf("iiprop = %q", got)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"continue":{"gsroffset":10},"query":{"pages":{"123":{"pageid":123,"title":"File:Example.jpg","imageinfo":[{"url":"https://upload.example/Example.jpg","descriptionurl":"https://commons.example/File:Example.jpg","extmetadata":{"Artist":{"value":"<a>Jane Doe</a>"},"LicenseShortName":{"value":"CC BY-SA 4.0"},"LicenseUrl":{"value":"https://creativecommons.org/licenses/by-sa/4.0/"},"Credit":{"value":"Jane Doe"}}}]}}}}`))
+		_, _ = w.Write([]byte(`{"continue":{"gsroffset":10},"query":{"pages":{"123":{"pageid":123,"title":"File:Example.jpg","imageinfo":[{"url":"https://upload.example/Example.jpg","descriptionurl":"https://commons.example/File:Example.jpg","extmetadata":{"Artist":{"value":"<a>Jane Doe</a>"},"ImageDescription":{"value":"<p>A <b>complete</b> mountain description.</p><p>Second paragraph.</p>"},"LicenseShortName":{"value":"CC BY-SA 4.0"},"LicenseUrl":{"value":"https://creativecommons.org/licenses/by-sa/4.0/"},"Credit":{"value":"Jane Doe"}}}]}}}}`))
 	}))
 	defer server.Close()
 
@@ -35,7 +35,7 @@ func TestWikimediaAdapterConvertsFileMetadataAndContinuation(t *testing.T) {
 		t.Fatalf("page = %+v", page)
 	}
 	record := page.Records[0]
-	if record.Provider != "wikimedia" || record.ExternalID != "123" || record.LicenseName != "CC BY-SA" || record.CreatorName != "Jane Doe" || record.MediaURL == "" || record.SourceURL == "" {
+	if record.Provider != "wikimedia" || record.ExternalID != "123" || record.Title != "Example" || record.Description != "A complete mountain description.\nSecond paragraph." || record.LicenseName != "CC BY-SA" || record.CreatorName != "Jane Doe" || record.MediaURL == "" || record.SourceURL == "" {
 		t.Fatalf("record = %+v", record)
 	}
 	if record.LicenseSnapshot == "" {

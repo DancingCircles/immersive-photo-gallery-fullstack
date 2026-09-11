@@ -22,7 +22,7 @@ type Criterion struct {
 	Reason string  `json:"reason"`
 }
 
-// ModelResult is the fixed JSON response requested from Qwen. It deliberately
+// ModelResult is the fixed JSON response requested from DeepSeek. It deliberately
 // has no overall score: that calculation belongs to the backend.
 type ModelResult struct {
 	OCR          string    `json:"ocr"`
@@ -44,7 +44,7 @@ type Result struct {
 	Rubric       ModelResult `json:"rubric"`
 }
 
-// Client is the Qwen-compatible vision boundary.
+// Client is the vision-provider boundary.
 type Client interface {
 	Analyze(context.Context, Image) (ModelResult, error)
 }
@@ -86,7 +86,8 @@ func (s *Service) Analyze(ctx context.Context, workID string, image Image) (Resu
 }
 
 func validate(result ModelResult) error {
-	if len(result.Tags) < 3 || len(result.Tags) > 8 || strings.TrimSpace(result.Commentary) == "" || len([]rune(strings.TrimSpace(result.Commentary))) > 80 {
+	commentaryLength := len([]rune(strings.TrimSpace(result.Commentary)))
+	if len(result.Tags) < 3 || len(result.Tags) > 8 || commentaryLength < 80 || commentaryLength > 240 {
 		return ErrInvalidResult
 	}
 	for _, tag := range result.Tags {

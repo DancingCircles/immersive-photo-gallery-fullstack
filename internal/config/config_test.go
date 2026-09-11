@@ -97,34 +97,34 @@ func TestLoadIngestionRejectsMoreThanTwoRetries(t *testing.T) {
 	}
 }
 
-func TestLoadEnrichmentRequiresQwenSettingsOnlyWhenEnabled(t *testing.T) {
+func TestLoadEnrichmentRequiresDeepSeekSettingsOnlyWhenEnabled(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://example")
 	t.Setenv("ENRICHMENT_ENABLED", "true")
-	t.Setenv("QWEN_BASE_URL", "")
-	t.Setenv("QWEN_API_KEY", "")
-	t.Setenv("QWEN_VISION_MODEL", "")
+	t.Setenv("DEEPSEEK_BASE_URL", "")
+	t.Setenv("DEEPSEEK_API_KEY", "")
+	t.Setenv("DEEPSEEK_VISION_MODEL", "")
 
 	_, err := Load()
 
-	if err == nil || !strings.Contains(err.Error(), "QWEN_BASE_URL") {
-		t.Fatalf("Load() error = %v, want enabled Qwen settings error", err)
+	if err == nil || !strings.Contains(err.Error(), "DEEPSEEK_BASE_URL") {
+		t.Fatalf("Load() error = %v, want enabled DeepSeek settings error", err)
 	}
 }
 
 func TestLoadEnrichmentDefaultsToDisabledWithoutCredentials(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://example")
 	t.Setenv("ENRICHMENT_ENABLED", "")
-	t.Setenv("QWEN_BASE_URL", "")
-	t.Setenv("QWEN_API_KEY", "")
-	t.Setenv("QWEN_VISION_MODEL", "")
-	t.Setenv("QWEN_TIMEOUT", "")
+	t.Setenv("DEEPSEEK_BASE_URL", "")
+	t.Setenv("DEEPSEEK_API_KEY", "")
+	t.Setenv("DEEPSEEK_VISION_MODEL", "")
+	t.Setenv("DEEPSEEK_TIMEOUT", "")
 
 	got, err := Load()
 
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
 	}
-	if got.Enrichment.Enabled || got.Enrichment.QwenTimeout != 30*time.Second {
+	if got.Enrichment.Enabled || got.Enrichment.DeepSeekTimeout != 30*time.Second {
 		t.Fatalf("Enrichment = %+v, want disabled with 30s timeout", got.Enrichment)
 	}
 }

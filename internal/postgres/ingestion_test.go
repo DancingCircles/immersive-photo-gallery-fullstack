@@ -87,6 +87,9 @@ func TestIngestionMigrationSchema(t *testing.T) {
 	for _, column := range []string{"source_item_id", "object_key", "sha256", "perceptual_hash", "byte_size", "processing_version"} {
 		assertColumn(t, ctx, pool, "work_assets", column)
 	}
+	for _, column := range []string{"title", "description"} {
+		assertColumn(t, ctx, pool, "source_items", column)
+	}
 }
 
 func TestIngestionRepositoryUpsertsEnqueuesClaimsAndRejects(t *testing.T) {
@@ -107,7 +110,7 @@ func TestIngestionRepositoryUpsertsEnqueuesClaimsAndRejects(t *testing.T) {
 		t.Fatal(err)
 	}
 	repository := postgres.NewIngestionRepository(pool)
-	source := ingestion.SourceRecord{Provider: "test", ExternalID: "source-1", SourceURL: "https://example.test/source", MediaURL: "https://example.test/image.jpg", CreatorName: "Creator", LicenseName: "CC BY", LicenseURL: "https://creativecommons.org/licenses/by/4.0/"}
+	source := ingestion.SourceRecord{Provider: "test", ExternalID: "source-1", Title: "Complete source title", Description: "Complete source description", SourceURL: "https://example.test/source", MediaURL: "https://example.test/image.jpg", CreatorName: "Creator", LicenseName: "CC BY", LicenseURL: "https://creativecommons.org/licenses/by/4.0/"}
 	first, err := repository.UpsertSource(ctx, source)
 	if err != nil {
 		t.Fatal(err)
@@ -137,7 +140,7 @@ func TestIngestionRepositoryUpsertsEnqueuesClaimsAndRejects(t *testing.T) {
 	if claimed.ID != job.ID || claimed.State != ingestion.Claimed || claimed.AttemptCount != 1 {
 		t.Fatalf("claimed = %+v", claimed)
 	}
-	if claimed.Source.Provider != source.Provider || claimed.Source.ExternalID != source.ExternalID || claimed.Source.SourceURL != source.SourceURL || claimed.Source.MediaURL != source.MediaURL || claimed.Source.CreatorName != source.CreatorName || claimed.Source.LicenseName != source.LicenseName || claimed.Source.LicenseURL != source.LicenseURL {
+	if claimed.Source.Provider != source.Provider || claimed.Source.ExternalID != source.ExternalID || claimed.Source.Title != source.Title || claimed.Source.Description != source.Description || claimed.Source.SourceURL != source.SourceURL || claimed.Source.MediaURL != source.MediaURL || claimed.Source.CreatorName != source.CreatorName || claimed.Source.LicenseName != source.LicenseName || claimed.Source.LicenseURL != source.LicenseURL {
 		t.Fatalf("claimed source = %+v, want persisted source %+v", claimed.Source, source)
 	}
 	if err := repository.Reject(ctx, ingestion.Rejection{JobID: claimed.ID, SourceID: claimed.SourceID, State: ingestion.Rejected, ReasonCode: "TEST", AttemptCount: claimed.AttemptCount}); err != nil {
@@ -219,7 +222,7 @@ func TestIngestionRepositoryCompletesJobWithDraftWorkAndAssets(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := postgres.NewIngestionRepository(pool)
-	source, err := r.UpsertSource(ctx, ingestion.SourceRecord{Provider: "completion", ExternalID: fmt.Sprintf("source-%d", time.Now().UnixNano()), SourceURL: "https://example.test/source", MediaURL: "https://example.test/image.jpg", CreatorName: "Creator", LicenseName: "CC BY", LicenseURL: "https://creativecommons.org/licenses/by/4.0/"})
+	source, err := r.UpsertSource(ctx, ingestion.SourceRecord{Provider: "completion", ExternalID: fmt.Sprintf("source-%d", time.Now().UnixNano()), Title: "A complete title", Description: "A complete source description", SourceURL: "https://example.test/source", MediaURL: "https://example.test/image.jpg", CreatorName: "Creator", LicenseName: "CC BY", LicenseURL: "https://creativecommons.org/licenses/by/4.0/"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +251,7 @@ func TestIngestionRepositoryCompletesJobWithDraftWorkAndAssets(t *testing.T) {
 	if err := r.Complete(ctx, result); err != nil {
 		t.Fatalf("Complete: %v", err)
 	}
-	var jobState, sourceState string
+	var jobState, sourceState, title, description string
 	var assetCount, attributionCount int
 	var qualityScore float64
 	var rubricVersion string
@@ -256,6 +259,9 @@ func TestIngestionRepositoryCompletesJobWithDraftWorkAndAssets(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := pool.QueryRow(ctx, "SELECT state FROM source_items WHERE id=$1", source.ID).Scan(&sourceState); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, "SELECT title,description FROM works WHERE id=$1", workID).Scan(&title, &description); err != nil {
 		t.Fatal(err)
 	}
 	if err := pool.QueryRow(ctx, "SELECT count(*) FROM work_assets WHERE work_id=$1", workID).Scan(&assetCount); err != nil {
@@ -267,7 +273,7 @@ func TestIngestionRepositoryCompletesJobWithDraftWorkAndAssets(t *testing.T) {
 	if err := pool.QueryRow(ctx, "SELECT quality_score,rubric_version FROM work_analyses WHERE work_id=$1", workID).Scan(&qualityScore, &rubricVersion); err != nil {
 		t.Fatal(err)
 	}
-	if jobState != "completed" || sourceState != "completed" || assetCount != 3 || attributionCount != 1 || qualityScore != 0 || rubricVersion != "analysis-disabled-v1" {
+	if jobState != "completed" || sourceState != "completed" || title != source.Title || description != source.Description || assetCount != 3 || attributionCount != 1 || qualityScore != 0 || rubricVersion != "analysis-disabled-v1" {
 		t.Fatalf("completion state job=%q source=%q assets=%d attribution=%d", jobState, sourceState, assetCount, attributionCount)
 	}
 }

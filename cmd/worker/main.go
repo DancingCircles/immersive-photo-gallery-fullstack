@@ -66,13 +66,13 @@ func main() {
 	var analysisWorkflow *analysis.Workflow
 	var analysisRepository *postgres.AnalysisRepository
 	if cfg.Enrichment.Enabled {
-		qwen, err := analysis.NewQwenClient(cfg.Enrichment.QwenBaseURL, cfg.Enrichment.QwenAPIKey, cfg.Enrichment.QwenVisionModel, &http.Client{Timeout: cfg.Enrichment.QwenTimeout})
+		deepseek, err := analysis.NewDeepSeekVisionClient(cfg.Enrichment.DeepSeekBaseURL, cfg.Enrichment.DeepSeekAPIKey, cfg.Enrichment.DeepSeekVisionModel, &http.Client{Timeout: cfg.Enrichment.DeepSeekTimeout})
 		if err != nil {
-			logger.Error("Qwen configuration failed", "error", err)
+			logger.Error("DeepSeek configuration failed", "error", err)
 			os.Exit(1)
 		}
-		analysisRepository = postgres.NewAnalysisRepository(pool, cfg.Enrichment.QwenVisionModel)
-		analysisService, err := analysis.NewService(qwen, analysisRepository)
+		analysisRepository = postgres.NewAnalysisRepository(pool, cfg.Enrichment.DeepSeekVisionModel)
+		analysisService, err := analysis.NewService(deepseek, analysisRepository)
 		if err != nil {
 			logger.Error("analysis service configuration failed", "error", err)
 			os.Exit(1)

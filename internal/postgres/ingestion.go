@@ -27,16 +27,25 @@ func NewIngestionRepository(pool *pgxpool.Pool) *IngestionRepository {
 }
 
 func (r *IngestionRepository) UpsertSource(ctx context.Context, source ingestion.SourceRecord) (ingestion.SourceRecord, error) {
-	const q = `INSERT INTO source_items (provider, external_id, source_url, media_url, creator_name, license_name, license_url, license_snapshot)
-	VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)
-	ON CONFLICT (provider, external_id) DO UPDATE SET source_url=EXCLUDED.source_url, media_url=EXCLUDED.media_url, creator_name=EXCLUDED.creator_name, license_name=EXCLUDED.license_name, license_url=EXCLUDED.license_url, license_snapshot=EXCLUDED.license_snapshot
-	RETURNING id, provider, external_id, source_url, media_url, creator_name, license_name, license_url, created_at`
+	const q = `INSERT INTO source_items (provider, external_id, title, description, source_url, media_url, creator_name, license_name, license_url, license_snapshot)
+	VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb)
+	ON CONFLICT (provider, external_id) DO UPDATE SET title=EXCLUDED.title, description=EXCLUDED.description, source_url=EXCLUDED.source_url, media_url=EXCLUDED.media_url, creator_name=EXCLUDED.creator_name, license_name=EXCLUDED.license_name, license_url=EXCLUDED.license_url, license_snapshot=EXCLUDED.license_snapshot
+	RETURNING id, provider, external_id, title, description, source_url, media_url, creator_name, license_name, license_url, created_at`
 	if source.LicenseSnapshot == "" {
 		source.LicenseSnapshot = "{}"
 	}
-	err := r.pool.QueryRow(ctx, q, source.Provider, source.ExternalID, source.SourceURL, source.MediaURL, source.CreatorName, source.LicenseName, source.LicenseURL, source.LicenseSnapshot).Scan(&source.ID, &source.Provider, &source.ExternalID, &source.SourceURL, &source.MediaURL, &source.CreatorName, &source.LicenseName, &source.LicenseURL, &source.RetrievedAt)
+	err := r.pool.QueryRow(ctx, q, source.Provider, source.ExternalID, source.Title, source.Description, source.SourceURL, source.MediaURL, source.CreatorName, source.LicenseName, source.LicenseURL, source.LicenseSnapshot).Scan(&source.ID, &source.Provider, &source.ExternalID, &source.Title, &source.Description, &source.SourceURL, &source.MediaURL, &source.CreatorName, &source.LicenseName, &source.LicenseURL, &source.RetrievedAt)
 	if err != nil {
 		return ingestion.SourceRecord{}, fmt.Errorf("postgres: upsert source: %w", err)
+	}
+	if source.Title != "" || source.Description != "" {
+		if _, err := r.pool.Exec(ctx, `UPDATE works AS work SET
+			title=CASE WHEN $2 <> '' THEN $2 ELSE work.title END,
+			description=CASE WHEN $3 <> '' THEN $3 ELSE work.description END,
+			updated_at=now()
+			WHERE work.id IN (SELECT asset.work_id FROM work_assets AS asset WHERE asset.source_item_id=$1)`, source.ID, source.Title, source.Description); err != nil {
+			return ingestion.SourceRecord{}, fmt.Errorf("postgres: refresh sourced work text: %w", err)
+		}
 	}
 	return source, nil
 }
@@ -95,11 +104,13 @@ func (r *IngestionRepository) Claim(ctx context.Context, owner string, lease tim
 	if err != nil {
 		return ingestion.Job{}, fmt.Errorf("postgres: claim: %w", err)
 	}
-	const sourceQuery = `SELECT id,provider,external_id,source_url,media_url,creator_name,license_name,license_url,license_snapshot::text,created_at FROM source_items WHERE id=$1`
+	const sourceQuery = `SELECT id,provider,external_id,title,description,source_url,media_url,creator_name,license_name,license_url,license_snapshot::text,created_at FROM source_items WHERE id=$1`
 	if err := tx.QueryRow(ctx, sourceQuery, job.SourceID).Scan(
 		&job.Source.ID,
 		&job.Source.Provider,
 		&job.Source.ExternalID,
+		&job.Source.Title,
+		&job.Source.Description,
 		&job.Source.SourceURL,
 		&job.Source.MediaURL,
 		&job.Source.CreatorName,
@@ -138,12 +149,15 @@ func (r *IngestionRepository) Complete(ctx context.Context, result ingestion.Job
 		return fmt.Errorf("postgres: completion source does not match claimed job")
 	}
 
-	title := strings.TrimSpace(result.Source.ExternalID)
+	title := strings.TrimSpace(result.Source.Title)
+	if title == "" {
+		title = strings.TrimSpace(result.Source.ExternalID)
+	}
 	if title == "" {
 		title = "Imported work"
 	}
 	publicID := "work-" + result.WorkID
-	if _, err = tx.Exec(ctx, `INSERT INTO works (id,public_id,status,title,photographer_name) VALUES ($1,$2,'draft',$3,$4)`, result.WorkID, publicID, title, result.Source.CreatorName); err != nil {
+	if _, err = tx.Exec(ctx, `INSERT INTO works (id,public_id,status,title,description,photographer_name) VALUES ($1,$2,'draft',$3,$4,$5)`, result.WorkID, publicID, title, strings.TrimSpace(result.Source.Description), result.Source.CreatorName); err != nil {
 		return fmt.Errorf("postgres: create work: %w", err)
 	}
 	if _, err = tx.Exec(ctx, `INSERT INTO work_attributions (work_id,creator_name,creator_url,source_url,license_name,license_url,license_snapshot) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb)`, result.WorkID, result.Source.CreatorName, result.Source.CreatorURL, result.Source.SourceURL, result.Source.LicenseName, result.Source.LicenseURL, defaultJSON(result.Source.LicenseSnapshot)); err != nil {

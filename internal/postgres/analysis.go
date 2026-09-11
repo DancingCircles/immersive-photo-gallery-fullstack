@@ -35,7 +35,7 @@ func (r *AnalysisRepository) Save(ctx context.Context, workID string, result ana
 	}
 	defer tx.Rollback(ctx)
 	_, err = tx.Exec(ctx, `INSERT INTO work_analyses (work_id,quality_score,confidence,tags,summary,rubric_version,provider,model_version,raw_response,ocr_text,rubric)
-		VALUES ($1,$2,1,$3::jsonb,$4,'exhibition-v1','qwen',$5,$6::jsonb,$7,$6::jsonb)
+		VALUES ($1,$2,1,$3::jsonb,$4,'exhibition-v1','deepseek',$5,$6::jsonb,$7,$6::jsonb)
 		ON CONFLICT (work_id) DO UPDATE SET quality_score=EXCLUDED.quality_score,confidence=EXCLUDED.confidence,tags=EXCLUDED.tags,summary=EXCLUDED.summary,rubric_version=EXCLUDED.rubric_version,provider=EXCLUDED.provider,model_version=EXCLUDED.model_version,raw_response=EXCLUDED.raw_response,ocr_text=EXCLUDED.ocr_text,rubric=EXCLUDED.rubric,created_at=now()`,
 		workID, result.QualityScore, string(tags), result.Commentary, r.model, string(rubric), result.OCR)
 	if err != nil {
@@ -72,7 +72,7 @@ func (r *AnalysisRepository) Pending(ctx context.Context, limit int) ([]analysis
 		FROM works w JOIN work_assets asset ON asset.work_id=w.id AND asset.kind='original'
 		LEFT JOIN work_analyses analysis ON analysis.work_id=w.id
 		LEFT JOIN work_analysis_failures failure ON failure.work_id=w.id
-		WHERE analysis.work_id IS NULL AND (failure.work_id IS NULL OR failure.next_attempt_at <= now())
+		WHERE (analysis.work_id IS NULL OR analysis.provider='none') AND (failure.work_id IS NULL OR failure.next_attempt_at <= now())
 		ORDER BY COALESCE(failure.next_attempt_at,w.created_at),w.id LIMIT $1`, limit)
 	if err != nil {
 		return nil, fmt.Errorf("postgres: pending analyses: %w", err)

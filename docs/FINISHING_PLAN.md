@@ -39,9 +39,9 @@ Wikimedia 找图 → 入库并保存图片 → 模型分析 → 保存评分/标
 
 ### 第 1 天：评分 Skill
 
-- 把这套 5 项评分写成 Qwen 提示词与固定 JSON 结果。
+- 把这套 5 项评分写成 DeepSeek Vision 提示词与固定 JSON 结果。
 - 接通一次图片分析，保存 OCR、标签、点评和评分。
-- 用 fake Qwen 测试评分结果与数据保存。
+- 用 fake DeepSeek Vision 测试评分结果与数据保存。
 
 ### 第 2 天：入库自动分析
 

@@ -104,7 +104,7 @@ func (a *WikimediaAdapter) List(ctx context.Context, query Query) (Page, error) 
 			return Page{}, fmt.Errorf("source: encode license snapshot: %w", err)
 		}
 		record := ingestion.SourceRecord{
-			Provider: "wikimedia", ExternalID: strconv.FormatInt(item.PageID, 10), SourceURL: info.DescriptionURL,
+			Provider: "wikimedia", ExternalID: strconv.FormatInt(item.PageID, 10), Title: wikimediaTitle(item.Title), Description: cleanMetadata(metadataText(info.ExtMetadata["ImageDescription"].Value)), SourceURL: info.DescriptionURL,
 			MediaURL: info.URL, CreatorName: cleanMetadata(metadataText(info.ExtMetadata["Artist"].Value)),
 			LicenseName: normalizeLicense(metadataText(info.ExtMetadata["LicenseShortName"].Value)), LicenseURL: cleanMetadata(metadataText(info.ExtMetadata["LicenseUrl"].Value)),
 			AttributionText: cleanMetadata(metadataText(info.ExtMetadata["Credit"].Value)), LicenseSnapshot: string(snapshot), RetrievedAt: time.Now().UTC(),
@@ -125,6 +125,7 @@ type wikimediaResponse struct {
 
 type wikimediaPage struct {
 	PageID    int64                `json:"pageid"`
+	Title     string               `json:"title"`
 	ImageInfo []wikimediaImageInfo `json:"imageinfo"`
 }
 
@@ -153,6 +154,12 @@ func metadataText(value json.RawMessage) string {
 }
 
 func cleanMetadata(value string) string {
+	value = strings.NewReplacer(
+		"<br>", "\n", "<br/>", "\n", "<br />", "\n",
+		"</p>", "\n", "</div>", "\n", "</li>", "\n",
+		"<BR>", "\n", "<BR/>", "\n", "<BR />", "\n",
+		"</P>", "\n", "</DIV>", "\n", "</LI>", "\n",
+	).Replace(value)
 	var output strings.Builder
 	inTag := false
 	for _, runeValue := range html.UnescapeString(value) {
@@ -168,6 +175,17 @@ func cleanMetadata(value string) string {
 		}
 	}
 	return strings.TrimSpace(output.String())
+}
+
+// wikimediaTitle turns the Commons page title into a displayable work title
+// while retaining a safe fallback for unexpected source values.
+func wikimediaTitle(value string) string {
+	title := strings.TrimSpace(value)
+	title = strings.TrimPrefix(title, "File:")
+	if extension := strings.LastIndex(title, "."); extension > 0 {
+		title = title[:extension]
+	}
+	return strings.TrimSpace(title)
 }
 
 func normalizeLicense(value string) string {

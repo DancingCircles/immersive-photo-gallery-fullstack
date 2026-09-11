@@ -22,7 +22,7 @@ type PendingRepository interface {
 }
 
 // Workflow reads the original after ingestion. Its caller can keep the image
-// even when Qwen is unavailable because failures are persisted separately.
+// even when DeepSeek is unavailable because failures are persisted separately.
 type Workflow struct {
 	reader   Reader
 	service  *Service

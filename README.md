@@ -32,6 +32,6 @@ go run ./cmd/owner works publish --id <public-work-id>
 go run ./cmd/owner works unpublish --id <public-work-id>
 ```
 
-To enable automatic Qwen analysis, set `ENRICHMENT_ENABLED=true`, `QWEN_BASE_URL`, `QWEN_API_KEY`, and `QWEN_VISION_MODEL=qwen3-vl-flash` in the worker environment. Keep the key outside Git. Local MinIO is exposed at `http://localhost:9001`; the API returns published display images through `/v1/works/{id}/image`.
+To enable automatic DeepSeek Vision analysis, set `ENRICHMENT_ENABLED=true`, `DEEPSEEK_BASE_URL=https://api.deepseek.com`, `DEEPSEEK_API_KEY`, and `DEEPSEEK_VISION_MODEL=deepseek-v4-flash-vision-exp` in the worker environment. Keep the key outside Git. Local MinIO is exposed at `http://localhost:9001`; the API returns published display images through `/v1/works/{id}/image`.
 
 If the default local ports are occupied, set `POSTGRES_PORT`, `API_PORT`, `MINIO_API_PORT`, and `MINIO_CONSOLE_PORT` before running Compose. Container-to-container connections remain unchanged; host-side commands must use the selected PostgreSQL and MinIO ports.
