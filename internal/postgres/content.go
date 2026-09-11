@@ -6,27 +6,72 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/content"
+	"github.com/DancingCircles/immersive-photo-gallery-api/internal/search"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // ContentRepository is the PostgreSQL implementation of content.Repository.
 type ContentRepository struct {
-	pool *pgxpool.Pool
+	pool      *pgxpool.Pool
+	embedding search.EmbeddingProvider
 }
+
+// DashScope's multimodal embedding models produce useful nearest-neighbour
+// scores below the generic 0.45 threshold used by many text-only models. A
+// stricter floor is still necessary because low-score neighbours tend to be
+// visually generic (for example, a landscape returned for an unrelated phrase).
+const semanticSimilarityThreshold = 0.13
 
 // NewContentRepository creates a public-content read adapter.
 func NewContentRepository(pool *pgxpool.Pool) *ContentRepository {
-	return &ContentRepository{pool: pool}
+	return NewContentRepositoryWithEmbedding(pool, nil)
+}
+
+// NewContentRepositoryWithEmbedding enables optional semantic retrieval while
+// retaining lexical search when the provider is unavailable.
+func NewContentRepositoryWithEmbedding(pool *pgxpool.Pool, embedding search.EmbeddingProvider) *ContentRepository {
+	return &ContentRepository{pool: pool, embedding: embedding}
 }
 
 // ListWorks returns published works ordered by publication time and stable ID.
 func (r *ContentRepository) ListWorks(ctx context.Context, filters content.WorkFilters) (content.CursorPage[content.WorkSummary], error) {
-	query, args, err := listWorksQuery(filters)
+	// Search in the inexpensive lexical index first. Most user queries are
+	// covered by titles, tags, and AI-generated descriptions, so there is no
+	// reason to pay for an embedding request when that already yields a useful
+	// result set.
+	if filters.Query == "" || r.embedding == nil {
+		return r.listWorksPage(ctx, filters, nil)
+	}
+	lexicalPage, err := r.listWorksPage(ctx, filters, nil)
+	if err != nil {
+		return content.CursorPage[content.WorkSummary]{}, err
+	}
+	// A direct keyword hit is more trustworthy than a low-confidence semantic
+	// neighbour. Do not dilute an exact search such as “沙漠” with unrelated
+	// architecture or portrait results just to fill the page.
+	if lexicalResultsExist(lexicalPage) {
+		return lexicalPage, nil
+	}
+
+	// Only fall back to semantic retrieval when lexical search is empty or too
+	// sparse. A provider outage must not make an otherwise valid lexical search
+	// fail, so keep the first result set in that case.
+	var vector []float32
+	vector, err = r.embedding.Embed(ctx, search.Plan(filters.Query).Original)
+	if err != nil || len(vector) == 0 {
+		return lexicalPage, nil
+	}
+	return r.listWorksPage(ctx, filters, vector)
+}
+
+func (r *ContentRepository) listWorksPage(ctx context.Context, filters content.WorkFilters, vector []float32) (content.CursorPage[content.WorkSummary], error) {
+	query, args, err := listWorksQuery(filters, vector)
 	if err != nil {
 		return content.CursorPage[content.WorkSummary]{}, err
 	}
@@ -54,6 +99,10 @@ func (r *ContentRepository) ListWorks(ctx context.Context, filters content.WorkF
 		page.NextCursor = encodeCursor(page.Items[len(page.Items)-1])
 	}
 	return page, nil
+}
+
+func lexicalResultsExist(page content.CursorPage[content.WorkSummary]) bool {
+	return len(page.Items) > 0 || page.NextCursor != ""
 }
 
 // GetWork returns a public work, preserving the distinction between retired and unknown IDs.
@@ -165,12 +214,13 @@ func (r *ContentRepository) recommendation(ctx context.Context, condition string
 	return recommendation, nil
 }
 
-func listWorksQuery(filters content.WorkFilters) (string, []any, error) {
+func listWorksQuery(filters content.WorkFilters, vector []float32) (string, []any, error) {
 	const selectWorks = `
 		SELECT w.public_id, w.title, thumbnail.url, thumbnail.width, thumbnail.height, thumbnail.format,
 			w.photographer_name, w.published_at, analysis.quality_score, analysis.confidence,
 			analysis.tags, COALESCE(interpretation.content,analysis.summary), analysis.rubric_version
 		FROM works w
+		LEFT JOIN work_search_documents search_document ON search_document.work_id = w.id
 		JOIN work_assets thumbnail ON thumbnail.work_id = w.id AND thumbnail.kind = 'thumbnail'
 		JOIN work_analyses analysis ON analysis.work_id = w.id
 		LEFT JOIN work_interpretations interpretation ON interpretation.work_id = w.id
@@ -178,9 +228,29 @@ func listWorksQuery(filters content.WorkFilters) (string, []any, error) {
 
 	conditions := make([]string, 0, 7)
 	args := make([]any, 0, 8)
-	if filters.Query != "" {
-		args = append(args, "%"+filters.Query+"%")
-		conditions = append(conditions, fmt.Sprintf("(w.title ILIKE $%d OR w.description ILIKE $%d)", len(args), len(args)))
+	queryPlan := search.Plan(filters.Query)
+	queryArg := 0
+	vectorArg := 0
+	if queryPlan.Original != "" {
+		args = append(args, queryPlan.Original)
+		queryArg = len(args)
+		groups := make([]string, 0, len(queryPlan.Groups))
+		for _, group := range queryPlan.Groups {
+			matches := make([]string, 0, len(group))
+			for _, term := range group {
+				args = append(args, "%"+term+"%")
+				matches = append(matches, fmt.Sprintf("search_document.search_text ILIKE $%d", len(args)))
+			}
+			groups = append(groups, "("+strings.Join(matches, " OR ")+")")
+		}
+		lexical := "(" + strings.Join(groups, " AND ") + ")"
+		if len(vector) > 0 {
+			args = append(args, vectorLiteral(vector))
+			vectorArg = len(args)
+			conditions = append(conditions, fmt.Sprintf("(%s OR (search_document.embedding IS NOT NULL AND 1 - (search_document.embedding <=> $%d::vector) >= %s))", lexical, vectorArg, strconv.FormatFloat(semanticSimilarityThreshold, 'f', 2, 64)))
+		} else {
+			conditions = append(conditions, lexical)
+		}
 	}
 	for _, filter := range []struct{ group, value string }{
 		{"subject", filters.Subject}, {"composition", filters.Composition}, {"color", filters.Color}, {"light", filters.Light}, {"orientation", filters.Orientation},
@@ -207,8 +277,24 @@ func listWorksQuery(filters content.WorkFilters) (string, []any, error) {
 	if len(conditions) > 0 {
 		query += " AND " + strings.Join(conditions, " AND ")
 	}
-	query += fmt.Sprintf(" ORDER BY w.published_at DESC, w.public_id DESC LIMIT $%d", len(args))
+	if queryArg > 0 {
+		order := fmt.Sprintf("GREATEST(similarity(search_document.search_text, $%d), ts_rank(to_tsvector('simple', search_document.search_text), websearch_to_tsquery('simple', $%d))", queryArg, queryArg)
+		if vectorArg > 0 {
+			order += fmt.Sprintf(", COALESCE(1 - (search_document.embedding <=> $%d::vector), 0)", vectorArg)
+		}
+		query += fmt.Sprintf(" ORDER BY "+order+") DESC, w.published_at DESC, w.public_id DESC LIMIT $%d", len(args))
+	} else {
+		query += fmt.Sprintf(" ORDER BY w.published_at DESC, w.public_id DESC LIMIT $%d", len(args))
+	}
 	return query, args, nil
+}
+
+func vectorLiteral(vector []float32) string {
+	values := make([]string, len(vector))
+	for index, value := range vector {
+		values[index] = strconv.FormatFloat(float64(value), 'g', -1, 32)
+	}
+	return "[" + strings.Join(values, ",") + "]"
 }
 
 func scanWorkSummary(rows pgx.Rows) (content.WorkSummary, error) {

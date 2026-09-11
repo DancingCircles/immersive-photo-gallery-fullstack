@@ -18,6 +18,7 @@ import (
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/ingestion"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/postgres"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/recommendation"
+	"github.com/DancingCircles/immersive-photo-gallery-api/internal/search"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/source"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/storage"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/worker"
@@ -70,13 +71,23 @@ func main() {
 	var analysisRepository *postgres.AnalysisRepository
 	var deepseek *analysis.DeepSeekVisionClient
 	var exhibitionGate ingestion.ExhibitionGate
+	var embedding search.EmbeddingProvider
+	if cfg.Search.EmbeddingEnabled {
+		provider, providerErr := search.NewHTTPMultimodalEmbeddingProvider(cfg.Search.EmbeddingBaseURL, cfg.Search.EmbeddingAPIKey, cfg.Search.EmbeddingModel, &http.Client{Timeout: cfg.Search.EmbeddingTimeout})
+		if providerErr != nil {
+			logger.Error("search embedding configuration failed", "error", providerErr)
+			os.Exit(1)
+		}
+		embedding = provider
+		analysisRepository = postgres.NewAnalysisRepositoryWithEmbeddingAndMedia(pool, "search-index", embedding, objects)
+	}
 	if cfg.Enrichment.Enabled {
 		deepseek, err = analysis.NewDeepSeekVisionClient(cfg.Enrichment.DeepSeekBaseURL, cfg.Enrichment.DeepSeekAPIKey, cfg.Enrichment.DeepSeekVisionModel, &http.Client{Timeout: cfg.Enrichment.DeepSeekTimeout})
 		if err != nil {
 			logger.Error("DeepSeek configuration failed", "error", err)
 			os.Exit(1)
 		}
-		analysisRepository = postgres.NewAnalysisRepository(pool, cfg.Enrichment.DeepSeekVisionModel)
+		analysisRepository = postgres.NewAnalysisRepositoryWithEmbeddingAndMedia(pool, cfg.Enrichment.DeepSeekVisionModel, embedding, objects)
 		analysisService, err := analysis.NewService(deepseek, analysisRepository)
 		if err != nil {
 			logger.Error("analysis service configuration failed", "error", err)
@@ -101,6 +112,13 @@ func main() {
 	runner := worker.NewRunner(repository, processor, cfg.WorkerConcurrency, logger)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if analysisRepository != nil && embedding != nil {
+		go func() {
+			if err := analysisRepository.RebuildSearchDocuments(ctx); err != nil && ctx.Err() == nil {
+				logger.Error("rebuild search embeddings", "error", err)
+			}
+		}()
+	}
 	if analysisWorkflow != nil {
 		enrichmentRepository := postgres.NewEnrichmentRepository(pool)
 		go enrichment.Run(ctx, enrichmentRepository, fmt.Sprintf("worker-%d", os.Getpid()), logger,

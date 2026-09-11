@@ -7,18 +7,30 @@ import (
 	"strings"
 
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/analysis"
+	"github.com/DancingCircles/immersive-photo-gallery-api/internal/search"
+	"github.com/DancingCircles/immersive-photo-gallery-api/internal/storage"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // AnalysisRepository persists simple image analysis and its retry metadata.
 // It is deliberately not a queue: a failed work remains an ordinary draft.
 type AnalysisRepository struct {
-	pool  *pgxpool.Pool
-	model string
+	pool      *pgxpool.Pool
+	model     string
+	embedding search.EmbeddingProvider
+	media     storage.Reader
 }
 
 func NewAnalysisRepository(pool *pgxpool.Pool, model string) *AnalysisRepository {
-	return &AnalysisRepository{pool: pool, model: model}
+	return NewAnalysisRepositoryWithEmbedding(pool, model, nil)
+}
+
+func NewAnalysisRepositoryWithEmbedding(pool *pgxpool.Pool, model string, embedding search.EmbeddingProvider) *AnalysisRepository {
+	return &AnalysisRepository{pool: pool, model: model, embedding: embedding}
+}
+
+func NewAnalysisRepositoryWithEmbeddingAndMedia(pool *pgxpool.Pool, model string, embedding search.EmbeddingProvider, media storage.Reader) *AnalysisRepository {
+	return &AnalysisRepository{pool: pool, model: model, embedding: embedding, media: media}
 }
 
 func (r *AnalysisRepository) Save(ctx context.Context, workID string, result analysis.Result) error {
@@ -65,6 +77,10 @@ func (r *AnalysisRepository) Save(ctx context.Context, workID string, result ana
 	if err = tx.Commit(ctx); err != nil {
 		return fmt.Errorf("postgres: commit analysis: %w", err)
 	}
+	// Search indexing is auxiliary. A provider outage must not turn a durable
+	// scoring result back into a failed enrichment job; the worker backfill can
+	// retry indexing independently.
+	_ = refreshSearchDocument(ctx, r.pool, workID, r.embedding, r.media)
 	return nil
 }
 
@@ -114,7 +130,17 @@ func (r *AnalysisRepository) SaveInterpretation(ctx context.Context, workID stri
 	if err != nil {
 		return fmt.Errorf("postgres: save interpretation: %w", err)
 	}
+	_ = refreshSearchDocument(ctx, r.pool, workID, r.embedding, r.media)
 	return nil
+}
+
+// RebuildSearchDocuments backfills the search index for existing works after
+// enabling an embedding provider or changing its model.
+func (r *AnalysisRepository) RebuildSearchDocuments(ctx context.Context) error {
+	if r.embedding == nil {
+		return nil
+	}
+	return rebuildSearchDocuments(ctx, r.pool, r.embedding, r.media)
 }
 
 var _ analysis.Repository = (*AnalysisRepository)(nil)
