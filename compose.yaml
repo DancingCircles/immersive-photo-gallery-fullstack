@@ -56,8 +56,11 @@ services:
       SEARCH_EMBEDDING_API_KEY: ${SEARCH_EMBEDDING_API_KEY:-}
       SEARCH_EMBEDDING_MODEL: ${SEARCH_EMBEDDING_MODEL:-}
       SEARCH_EMBEDDING_TIMEOUT: ${SEARCH_EMBEDDING_TIMEOUT:-5s}
-      DAILY_INGEST_ENABLED: ${DAILY_INGEST_ENABLED:-false}
-      WIKIMEDIA_USER_AGENT: ${WIKIMEDIA_USER_AGENT:-}
+      # The public homepage depends on a daily recommendation. Keep the
+      # curator enabled in the standard stack; deployments can opt out only
+      # when they provide recommendations through another workflow.
+      DAILY_INGEST_ENABLED: ${DAILY_INGEST_ENABLED:-true}
+      WIKIMEDIA_USER_AGENT: ${WIKIMEDIA_USER_AGENT:-immersive-photo-gallery/1.0 (https://github.com/DancingCircles/immersive-photo-gallery-api)}
       DAILY_INGEST_TARGET: ${DAILY_INGEST_TARGET:-20}
       DAILY_INGEST_CANDIDATE_LIMIT: ${DAILY_INGEST_CANDIDATE_LIMIT:-25}
     depends_on:
