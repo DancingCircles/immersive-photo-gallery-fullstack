@@ -147,7 +147,7 @@ func loadDaily() (DailyConfig, error) {
 	if err != nil {
 		return DailyConfig{}, err
 	}
-	limit, err := boundedInt("DAILY_INGEST_CANDIDATE_LIMIT", 120, target, 500)
+	limit, err := boundedInt("DAILY_INGEST_CANDIDATE_LIMIT", 25, target, 500)
 	if err != nil {
 		return DailyConfig{}, err
 	}

@@ -20,15 +20,25 @@ const DefaultPerceptualDistance = 5
 // HTTPDownloader stores a single media response inside the caller's temporary
 // workspace. Workspace cleanup remains owned by Service.
 type HTTPDownloader struct {
-	client *http.Client
-	pacer  *AdaptivePacer
+	client    *http.Client
+	userAgent string
+	pacer     *AdaptivePacer
 }
 
 func NewHTTPDownloader(client *http.Client) *HTTPDownloader {
+	return NewHTTPDownloaderWithUserAgent(client, "immersive-photo-gallery-ingestion/1.0")
+}
+
+// NewHTTPDownloaderWithUserAgent keeps download requests identifiable to
+// Wikimedia, matching the contactable identity used for metadata collection.
+func NewHTTPDownloaderWithUserAgent(client *http.Client, userAgent string) *HTTPDownloader {
 	if client == nil {
 		client = &http.Client{Timeout: 2 * time.Minute}
 	}
-	return &HTTPDownloader{client: client, pacer: NewAdaptivePacer()}
+	if strings.TrimSpace(userAgent) == "" {
+		userAgent = "immersive-photo-gallery-ingestion/1.0"
+	}
+	return &HTTPDownloader{client: client, userAgent: strings.TrimSpace(userAgent), pacer: NewAdaptivePacer()}
 }
 
 func (d *HTTPDownloader) Download(ctx context.Context, source SourceRecord, destinationDir string) (string, error) {
@@ -49,7 +59,7 @@ func (d *HTTPDownloader) Download(ctx context.Context, source SourceRecord, dest
 	if err != nil {
 		return "", fmt.Errorf("ingestion: create media request: %w", err)
 	}
-	request.Header.Set("User-Agent", "immersive-photo-gallery-ingestion/1.0")
+	request.Header.Set("User-Agent", d.userAgent)
 	response, err := d.client.Do(request)
 	if err != nil {
 		return "", fmt.Errorf("ingestion: download media: %w", err)

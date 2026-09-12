@@ -33,6 +33,10 @@ func Run(ctx context.Context, curator *Curator, logger *slog.Logger, onReady Rea
 			ready, err := curator.Refresh(ctx, now)
 			if err != nil && ctx.Err() == nil {
 				logger.Error("refresh daily batch", "error", err)
+			} else if !ready {
+				if _, err := curator.Refill(ctx, now); err != nil && ctx.Err() == nil {
+					logger.Error("refill daily Wikimedia candidates", "error", err)
+				}
 			} else if ready && recommended != day && onReady != nil {
 				if err := onReady(ctx, now); err != nil && ctx.Err() == nil {
 					logger.Error("generate daily recommendation", "error", err)

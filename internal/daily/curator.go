@@ -4,6 +4,7 @@ package daily
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/ingestion"
@@ -17,7 +18,10 @@ type Batch struct {
 type BatchRepository interface {
 	Start(context.Context, string, string, int, int) (Batch, bool, error)
 	Attach(context.Context, string, string) error
+	AttachedCount(context.Context, string) (int, error)
+	ActiveCount(context.Context, string) (int, error)
 	Refresh(context.Context, string) (bool, error)
+	DiscardPending(context.Context, string) error
 }
 type QueueRepository interface {
 	UpsertSource(context.Context, ingestion.SourceRecord) (ingestion.SourceRecord, error)
@@ -58,8 +62,8 @@ func ThemeFor(date time.Time) (string, []string) {
 	return names[index], append([]string(nil), themes[index]...)
 }
 
-// Collect queues at most CandidateLimit records. Acceptance happens later in
-// the existing downloader/license/deduplication pipeline.
+// Collect starts the day's batch and fills the first candidate window.
+// Acceptance happens later in the downloader/license/deduplication pipeline.
 func (c *Curator) Collect(ctx context.Context, date time.Time) (Batch, error) {
 	date = date.In(time.FixedZone("CST", 8*60*60))
 	day := date.Format("2006-01-02")
@@ -68,39 +72,78 @@ func (c *Curator) Collect(ctx context.Context, date time.Time) (Batch, error) {
 	if err != nil || !created {
 		return batch, err
 	}
+	return batch, c.fill(ctx, batch, terms)
+}
+
+// Refill keeps at most CandidateLimit candidates queued or running at a time.
+// Every processed candidate opens a slot for a fresh source until the daily
+// published-work target is reached, at which point Refresh discards leftovers.
+func (c *Curator) Refill(ctx context.Context, date time.Time) (Batch, error) {
+	date = date.In(time.FixedZone("CST", 8*60*60))
+	day := date.Format("2006-01-02")
+	theme, terms := ThemeFor(date)
+	batch, _, err := c.batches.Start(ctx, day, theme, c.target, c.limit)
+	if err != nil {
+		return batch, err
+	}
+	return batch, c.fill(ctx, batch, terms)
+}
+
+func (c *Curator) fill(ctx context.Context, batch Batch, terms []string) error {
+	active, err := c.batches.ActiveCount(ctx, batch.ID)
+	if err != nil {
+		return err
+	}
+	if active >= batch.CandidateLimit {
+		return nil
+	}
+	attached, err := c.batches.AttachedCount(ctx, batch.ID)
+	if err != nil {
+		return err
+	}
+	slots := batch.CandidateLimit - active
 	queued := 0
-	for _, term := range terms {
-		if queued >= batch.CandidateLimit {
-			break
+	for round := attached / batch.CandidateLimit; queued < slots && round < attached/batch.CandidateLimit+len(terms); round++ {
+		term := terms[round%len(terms)]
+		offset := (round / len(terms)) * batch.CandidateLimit
+		limit := slots - queued
+		if limit > 50 {
+			limit = 50
 		}
-		limit := 50
-		if left := batch.CandidateLimit - queued; left < limit {
-			limit = left
-		}
-		page, err := c.adapter.List(ctx, source.Query{Term: term, Limit: limit})
+		page, err := c.adapter.List(ctx, source.Query{Term: term, Limit: limit, Continue: strconv.Itoa(offset)})
 		if err != nil {
-			return batch, err
+			return err
 		}
 		for _, record := range page.Records {
-			if queued >= batch.CandidateLimit {
+			if queued >= slots {
 				break
 			}
 			stored, err := c.queue.UpsertSource(ctx, record)
 			if err != nil {
-				return batch, err
+				return err
 			}
 			if err := c.batches.Attach(ctx, batch.ID, stored.ID); err != nil {
-				return batch, err
+				return err
 			}
-			if _, err := c.queue.Enqueue(ctx, stored.ID); err != nil {
-				return batch, err
+			job, err := c.queue.Enqueue(ctx, stored.ID)
+			if err != nil {
+				return err
 			}
-			queued++
+			if job.State == ingestion.Queued || job.State == ingestion.Claimed {
+				queued++
+			}
 		}
 	}
-	return batch, nil
+	return nil
 }
 
 func (c *Curator) Refresh(ctx context.Context, date time.Time) (bool, error) {
-	return c.batches.Refresh(ctx, date.In(time.FixedZone("CST", 8*60*60)).Format("2006-01-02"))
+	day := date.In(time.FixedZone("CST", 8*60*60)).Format("2006-01-02")
+	ready, err := c.batches.Refresh(ctx, day)
+	if err != nil || !ready {
+		return ready, err
+	}
+	// Once the daily target is published, no waiting candidate should consume
+	// another download, vision call, or object-store write.
+	return true, c.batches.DiscardPending(ctx, day)
 }

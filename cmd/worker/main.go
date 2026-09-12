@@ -106,12 +106,13 @@ func main() {
 		}
 		admissionScoreState = postgres.NewEnrichmentRepository(pool)
 	}
+	downloadUserAgent := cfg.Daily.WikimediaUserAgent
 	processor, err := ingestion.NewService(ingestion.ServiceConfig{
 		TempDir:             cfg.Ingestion.TempDir,
 		RetryPolicy:         policy,
 		Gate:                exhibitionGate,
 		AdmissionScoreState: admissionScoreState,
-	}, ingestion.NewHTTPDownloader(nil), ingestion.MediaInspector{}, deduplicator, mediaStore, repository)
+	}, ingestion.NewHTTPDownloaderWithUserAgent(nil, downloadUserAgent), ingestion.MediaInspector{}, deduplicator, mediaStore, repository)
 	if err != nil {
 		logger.Error("ingestion service configuration failed", "error", err)
 		os.Exit(1)

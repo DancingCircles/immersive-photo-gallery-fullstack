@@ -15,7 +15,7 @@ func TestDeepSeekVisionClientPostsImageWithNonThinkingModeAndDecodesFixedJSON(t 
 			t.Fatalf("Authorization = %q", r.Header.Get("Authorization"))
 		}
 		body, _ := io.ReadAll(r.Body)
-		if !strings.Contains(string(body), "data:image/jpeg;base64,aW1hZ2U=") || !strings.Contains(string(body), "subjectNarrative") || !strings.Contains(string(body), `"model":"deepseek-v4-flash-vision-exp"`) || !strings.Contains(string(body), `"thinking":{"type":"disabled"}`) {
+		if !strings.Contains(string(body), "data:image/jpeg;base64,aW1hZ2U=") || !strings.Contains(string(body), "subjectNarrative") || !strings.Contains(string(body), `"model":"deepseek-v4-flash-vision-exp"`) || !strings.Contains(string(body), `"thinking":{"type":"disabled"}`) || !strings.Contains(string(body), `"max_tokens":1800`) {
 			t.Fatalf("request body = %s", body)
 		}
 		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"{\"ocr\":\"SIGN\",\"tags\":[\"city\",\"night\",\"blue\"],\"confidence\":0.8,\"composition\":{\"score\":80,\"reason\":\"平衡\"},\"lightColor\":{\"score\":70,\"reason\":\"统一\"},\"technical\":{\"score\":60,\"reason\":\"清晰\"},\"subjectNarrative\":{\"score\":90,\"reason\":\"主体\"},\"novelty\":{\"score\":50,\"reason\":\"自然\"},\"editingFinish\":{\"score\":75,\"reason\":\"克制\"}}"}}]}`))

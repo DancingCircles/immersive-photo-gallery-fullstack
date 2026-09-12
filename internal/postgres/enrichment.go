@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/enrichment"
+	"github.com/DancingCircles/immersive-photo-gallery-api/internal/ingestion"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -65,12 +66,85 @@ func (r *EnrichmentRepository) Succeeded(ctx context.Context, job enrichment.Job
 		}
 		return fmt.Errorf("postgres: enrichment transition rejected")
 	}
-	_, err = tx.Exec(ctx, `UPDATE works SET status='published',published_at=COALESCE(published_at,now()),updated_at=now()
-		WHERE id=$1 AND status='draft' AND NOT EXISTS (SELECT 1 FROM work_enrichment_jobs WHERE work_id=$1 AND state<>'succeeded')`, job.WorkID)
-	if err != nil {
-		return fmt.Errorf("postgres: publish enriched work: %w", err)
+	var batchID string
+	var target int
+	err = tx.QueryRow(ctx, `SELECT batch.id,batch.target_count
+		FROM works work JOIN ingestion_batches batch ON batch.id=work.ingestion_batch_id
+		WHERE work.id=$1 FOR UPDATE OF batch`, job.WorkID).Scan(&batchID, &target)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("postgres: load daily publication limit: %w", err)
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		if _, err = tx.Exec(ctx, `UPDATE works SET status='published',published_at=COALESCE(published_at,now()),updated_at=now()
+			WHERE id=$1 AND status='draft' AND NOT EXISTS (SELECT 1 FROM work_enrichment_jobs WHERE work_id=$1 AND state<>'succeeded')`, job.WorkID); err != nil {
+			return fmt.Errorf("postgres: publish enriched work: %w", err)
+		}
+		return tx.Commit(ctx)
+	}
+
+	var published int
+	if err = tx.QueryRow(ctx, `SELECT count(*) FROM works WHERE ingestion_batch_id=$1 AND status='published'`, batchID).Scan(&published); err != nil {
+		return fmt.Errorf("postgres: count daily published works: %w", err)
+	}
+	if published >= target {
+		// The work and its completed enrichment remain as a private draft, but
+		// cannot leak past the exact daily publication cap.
+		return tx.Commit(ctx)
+	}
+	if _, err = tx.Exec(ctx, `UPDATE works SET status='published',published_at=COALESCE(published_at,now()),updated_at=now()
+		WHERE id=$1 AND status='draft' AND NOT EXISTS (SELECT 1 FROM work_enrichment_jobs WHERE work_id=$1 AND state<>'succeeded')`, job.WorkID); err != nil {
+		return fmt.Errorf("postgres: publish enriched daily work: %w", err)
+	}
+	if published+1 == target {
+		if _, err = tx.Exec(ctx, `UPDATE ingestion_batches SET state='ready',completed_at=COALESCE(completed_at,now()) WHERE id=$1`, batchID); err != nil {
+			return fmt.Errorf("postgres: finish daily batch at publication cap: %w", err)
+		}
+		if err = discardQueuedDailyCandidates(ctx, tx, batchID); err != nil {
+			return err
+		}
 	}
 	return tx.Commit(ctx)
+}
+
+// discardQueuedDailyCandidates is called while the batch row is locked at the
+// exact publication boundary. This prevents a scheduler polling delay from
+// allowing a completed batch to keep consuming queued candidates.
+func discardQueuedDailyCandidates(ctx context.Context, tx pgx.Tx, batchID string) error {
+	rows, err := tx.Query(ctx, `SELECT job.id,job.source_item_id,job.attempt_count
+		FROM ingestion_jobs job JOIN daily_batch_items item ON item.source_item_id=job.source_item_id
+		WHERE item.batch_id=$1 AND job.state='queued' FOR UPDATE OF job`, batchID)
+	if err != nil {
+		return fmt.Errorf("postgres: list queued daily candidates at cap: %w", err)
+	}
+	type pending struct {
+		jobID, sourceID string
+		attempts        int
+	}
+	items := make([]pending, 0)
+	for rows.Next() {
+		var item pending
+		if err := rows.Scan(&item.jobID, &item.sourceID, &item.attempts); err != nil {
+			return fmt.Errorf("postgres: scan queued daily candidate at cap: %w", err)
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return fmt.Errorf("postgres: iterate queued daily candidates at cap: %w", err)
+	}
+	rows.Close()
+	for _, item := range items {
+		if _, err := tx.Exec(ctx, `INSERT INTO rejection_records (source_item_id,reason_code,attempt_count) VALUES ($1,$2,$3)`, item.sourceID, ingestion.RejectionDailyTargetReached, item.attempts); err != nil {
+			return fmt.Errorf("postgres: record daily cap rejection: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `UPDATE ingestion_jobs SET state='rejected',lease_owner=NULL,lease_until=NULL WHERE id=$1`, item.jobID); err != nil {
+			return fmt.Errorf("postgres: reject queued daily candidate at cap: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `UPDATE source_items SET state='rejected' WHERE id=$1`, item.sourceID); err != nil {
+			return fmt.Errorf("postgres: reject queued daily source at cap: %w", err)
+		}
+	}
+	return nil
 }
 
 func (r *EnrichmentRepository) Retry(ctx context.Context, job enrichment.Job, cause error) error {

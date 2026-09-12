@@ -142,7 +142,7 @@ func TestLoadDailyCollectorRequiresContactableUserAgent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !config.Daily.Enabled || config.Daily.TargetCount != 20 || config.Daily.CandidateLimit != 120 {
+	if !config.Daily.Enabled || config.Daily.TargetCount != 20 || config.Daily.CandidateLimit != 25 {
 		t.Fatalf("daily = %+v", config.Daily)
 	}
 }

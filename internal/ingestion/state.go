@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"strings"
 	"time"
@@ -149,14 +150,21 @@ func ScheduleRetry(job Job, now time.Time, policy RetryPolicy) (Job, error) {
 	return job, nil
 }
 
-// IsRetryable accepts only HTTP timeout/rate-limit/server failures and errors
-// explicitly marked as temporary by an object-store adapter. Explicit context
-// cancellation is never retried, while download deadlines are retried.
+// IsRetryable accepts transient transport, HTTP timeout/rate-limit/server
+// failures and errors explicitly marked as temporary by an object-store
+// adapter. Explicit context cancellation is never retried, while download
+// deadlines are retried.
 func IsRetryable(err error) bool {
 	if err == nil || errors.Is(err, context.Canceled) {
 		return false
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	// A peer can close a response before the body is fully transferred. This is
+	// a transient network failure (observed on Commons downloads), rather than a
+	// malformed image, so retain the normal bounded retry policy.
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
 		return true
 	}
 
@@ -173,6 +181,11 @@ func IsRetryable(err error) bool {
 
 	var requestErr *url.Error
 	if errors.As(err, &requestErr) && requestErr.Timeout() {
+		return true
+	}
+
+	var providerTemporary interface{ Retryable() bool }
+	if errors.As(err, &providerTemporary) && providerTemporary.Retryable() {
 		return true
 	}
 

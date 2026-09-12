@@ -30,6 +30,16 @@ func (e *VisionHTTPError) Error() string {
 
 func (e *VisionHTTPError) HTTPStatusCode() int { return e.StatusCode }
 
+// VisionOutputError marks a provider response that was syntactically
+// incomplete despite a successful HTTP request. These are transient model
+// generation failures and should use the ingestion retry policy instead of
+// permanently failing an otherwise valid candidate.
+type VisionOutputError struct{ Err error }
+
+func (e *VisionOutputError) Error() string   { return e.Err.Error() }
+func (e *VisionOutputError) Unwrap() error   { return e.Err }
+func (e *VisionOutputError) Retryable() bool { return true }
+
 func NewDeepSeekVisionClient(baseURL, apiKey, model string, httpClient *http.Client) (*DeepSeekVisionClient, error) {
 	baseURL, apiKey, model = strings.TrimRight(strings.TrimSpace(baseURL), "/"), strings.TrimSpace(apiKey), strings.TrimSpace(model)
 	if baseURL == "" || apiKey == "" || model == "" {
@@ -51,7 +61,7 @@ func (c *DeepSeekVisionClient) Analyze(ctx context.Context, image Image) (ModelR
 	}
 	var result ModelResult
 	if err := json.Unmarshal(raw, &result); err != nil {
-		return ModelResult{}, fmt.Errorf("analysis: decode DeepSeek JSON: %w", err)
+		return ModelResult{}, &VisionOutputError{Err: fmt.Errorf("analysis: decode DeepSeek JSON: %w", err)}
 	}
 	return result, nil
 }
@@ -76,7 +86,7 @@ func (c *DeepSeekVisionClient) Curate(ctx context.Context, image Image) (Curatio
 	}
 	var result CurationResult
 	if err := json.Unmarshal(raw, &result); err != nil {
-		return CurationResult{}, fmt.Errorf("analysis: decode DeepSeek curation JSON: %w", err)
+		return CurationResult{}, &VisionOutputError{Err: fmt.Errorf("analysis: decode DeepSeek curation JSON: %w", err)}
 	}
 	if err := validateCurationResult(&result); err != nil {
 		return CurationResult{}, err
@@ -99,7 +109,7 @@ func (c *DeepSeekVisionClient) Assess(ctx context.Context, image Image) (Admissi
 	}
 	var result AdmissionResult
 	if err := json.Unmarshal(raw, &result); err != nil {
-		return AdmissionResult{}, fmt.Errorf("analysis: decode DeepSeek admission JSON: %w", err)
+		return AdmissionResult{}, &VisionOutputError{Err: fmt.Errorf("analysis: decode DeepSeek admission JSON: %w", err)}
 	}
 	curation := CurationResult{Accepted: result.Accepted, Reason: result.Reason}
 	if err := validateCurationResult(&curation); err != nil {
@@ -116,7 +126,7 @@ func (c *DeepSeekVisionClient) Assess(ctx context.Context, image Image) (Admissi
 
 func (c *DeepSeekVisionClient) visionJSON(ctx context.Context, prompt string, image Image) ([]byte, error) {
 	payload := map[string]any{
-		"model": c.model, "thinking": map[string]string{"type": "disabled"}, "response_format": map[string]string{"type": "json_object"},
+		"model": c.model, "thinking": map[string]string{"type": "disabled"}, "response_format": map[string]string{"type": "json_object"}, "max_tokens": 1800,
 		"messages": []any{map[string]any{"role": "user", "content": []any{
 			map[string]any{"type": "text", "text": prompt},
 			map[string]any{"type": "image_url", "image_url": map[string]string{"url": "data:" + image.ContentType + ";base64," + base64.StdEncoding.EncodeToString(image.Bytes)}},

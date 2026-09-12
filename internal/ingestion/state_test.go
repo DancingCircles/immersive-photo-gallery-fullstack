@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/url"
 	"testing"
@@ -131,8 +132,10 @@ func TestRetryClassifiesOnlyTemporaryFailures(t *testing.T) {
 	for name, err := range map[string]error{
 		"HTTP timeout":      timeout,
 		"download deadline": fmt.Errorf("copy response body: %w", context.DeadlineExceeded),
+		"response EOF":      fmt.Errorf("copy response body: %w", io.ErrUnexpectedEOF),
 		"HTTP 429":          &HTTPError{StatusCode: 429},
 		"HTTP 503":          &HTTPError{StatusCode: 503},
+		"provider output":   retryableTestError{},
 		"object store":      temporaryTestError{},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -181,6 +184,11 @@ type temporaryTestError struct{}
 
 func (temporaryTestError) Error() string              { return "temporary store error" }
 func (temporaryTestError) ObjectStoreTemporary() bool { return true }
+
+type retryableTestError struct{}
+
+func (retryableTestError) Error() string   { return "transient provider output" }
+func (retryableTestError) Retryable() bool { return true }
 
 func validSource() SourceRecord {
 	return SourceRecord{

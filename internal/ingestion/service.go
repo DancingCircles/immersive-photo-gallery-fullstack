@@ -19,6 +19,7 @@ const (
 	RejectionExactDuplicate      = "EXACT_DUPLICATE"
 	RejectionPerceptualDuplicate = "PERCEPTUAL_DUPLICATE"
 	RejectionCurationRejected    = "CURATION_REJECTED"
+	RejectionDailyTargetReached  = "DAILY_TARGET_REACHED"
 )
 
 type Downloader interface {
