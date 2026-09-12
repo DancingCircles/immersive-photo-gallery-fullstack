@@ -3,18 +3,34 @@ package enrichment
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 )
 
 type Handler func(context.Context, Job) error
 
-// Run claims one independent skill job at a time. A failed interpretation
-// never re-runs the visual scorer, and vice versa.
+const defaultConcurrency = 2
+
+// Run claims independent skill jobs with a small bounded concurrency. A failed
+// interpretation never re-runs the visual scorer, and vice versa.
 func Run(ctx context.Context, repository Repository, owner string, logger *slog.Logger, scoring, interpretation Handler) {
 	if logger == nil {
 		logger = slog.Default()
 	}
+	var workers sync.WaitGroup
+	for index := 0; index < defaultConcurrency; index++ {
+		workers.Add(1)
+		go func(index int) {
+			defer workers.Done()
+			consume(ctx, repository, fmt.Sprintf("%s-%d", owner, index+1), logger, scoring, interpretation)
+		}(index)
+	}
+	workers.Wait()
+}
+
+func consume(ctx context.Context, repository Repository, owner string, logger *slog.Logger, scoring, interpretation Handler) {
 	for {
 		job, err := repository.Claim(ctx, owner, 2*time.Minute)
 		if err == nil {

@@ -12,7 +12,7 @@ import (
 const (
 	defaultHTTPAddr          = ":8080"
 	defaultShutdownTimeout   = 10 * time.Second
-	defaultWorkerConcurrency = 1
+	defaultWorkerConcurrency = 4
 	defaultLogLevel          = "info"
 )
 

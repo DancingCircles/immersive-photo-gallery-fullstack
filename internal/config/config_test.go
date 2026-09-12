@@ -46,8 +46,8 @@ func TestLoadAppliesDefaults(t *testing.T) {
 	if got.ShutdownTimeout != 10*time.Second {
 		t.Errorf("ShutdownTimeout = %s, want %s", got.ShutdownTimeout, 10*time.Second)
 	}
-	if got.WorkerConcurrency != 1 {
-		t.Errorf("WorkerConcurrency = %d, want 1", got.WorkerConcurrency)
+	if got.WorkerConcurrency != 4 {
+		t.Errorf("WorkerConcurrency = %d, want 4", got.WorkerConcurrency)
 	}
 	if got.LogLevel != "info" {
 		t.Errorf("LogLevel = %q, want %q", got.LogLevel, "info")
