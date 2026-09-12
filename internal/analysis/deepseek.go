@@ -60,7 +60,7 @@ func (c *DeepSeekVisionClient) Analyze(ctx context.Context, image Image) (ModelR
 		return ModelResult{}, err
 	}
 	var result ModelResult
-	if err := json.Unmarshal(raw, &result); err != nil {
+	if err := decodeStructuredJSON(raw, &result); err != nil {
 		return ModelResult{}, &VisionOutputError{Err: fmt.Errorf("analysis: decode DeepSeek JSON: %w", err)}
 	}
 	return result, nil
@@ -85,7 +85,7 @@ func (c *DeepSeekVisionClient) Curate(ctx context.Context, image Image) (Curatio
 		return CurationResult{}, err
 	}
 	var result CurationResult
-	if err := json.Unmarshal(raw, &result); err != nil {
+	if err := decodeStructuredJSON(raw, &result); err != nil {
 		return CurationResult{}, &VisionOutputError{Err: fmt.Errorf("analysis: decode DeepSeek curation JSON: %w", err)}
 	}
 	if err := validateCurationResult(&result); err != nil {
@@ -108,7 +108,7 @@ func (c *DeepSeekVisionClient) Assess(ctx context.Context, image Image) (Admissi
 		return AdmissionResult{}, err
 	}
 	var result AdmissionResult
-	if err := json.Unmarshal(raw, &result); err != nil {
+	if err := decodeStructuredJSON(raw, &result); err != nil {
 		return AdmissionResult{}, &VisionOutputError{Err: fmt.Errorf("analysis: decode DeepSeek admission JSON: %w", err)}
 	}
 	curation := CurationResult{Accepted: result.Accepted, Reason: result.Reason}

@@ -43,8 +43,8 @@ func WriteInterpretation(ctx context.Context, client MultimodalTextClient, image
 		return Interpretation{}, err
 	}
 	var result Interpretation
-	if err := json.Unmarshal([]byte(raw), &result); err != nil {
-		return Interpretation{}, fmt.Errorf("analysis: decode interpretation: %w", err)
+	if err := decodeStructuredJSON([]byte(raw), &result); err != nil {
+		return Interpretation{}, &VisionOutputError{Err: fmt.Errorf("analysis: decode interpretation: %w", err)}
 	}
 	result.Content = strings.TrimSpace(result.Content)
 	result.LocalizedTitle = strings.TrimSpace(result.LocalizedTitle)

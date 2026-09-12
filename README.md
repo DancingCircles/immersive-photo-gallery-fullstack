@@ -10,6 +10,18 @@ pwsh -File scripts/smoke.ps1
 docker compose down
 ```
 
+Run the full suite, including PostgreSQL and MinIO integration coverage, against
+an automatically created temporary database:
+
+```powershell
+pwsh -File scripts/test-integration.ps1
+```
+
+The test runner refuses to use a database whose name does not start with
+`test_` or `audit_`, protecting the local development database from destructive
+fixtures. It runs database-owning packages serially so their table resets cannot
+interfere with one another.
+
 The API listens on `http://localhost:8080`; PostgreSQL is local-only development data. Configuration defaults are in `.env.example`. Do not commit a real `.env` file.
 
 ## Owner ingestion workflow

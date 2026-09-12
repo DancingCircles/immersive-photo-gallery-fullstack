@@ -51,7 +51,9 @@ func consume(ctx context.Context, repository Repository, owner string, logger *s
 			}
 			if err != nil && ctx.Err() == nil {
 				logger.Warn("enrichment job failed", "skill", job.Skill, "work", job.WorkID, "error", err)
-				_ = repository.Retry(ctx, job, err)
+				if retryErr := repository.Retry(ctx, job, err); retryErr != nil && ctx.Err() == nil {
+					logger.Error("schedule enrichment retry", "skill", job.Skill, "work", job.WorkID, "error", retryErr)
+				}
 			}
 			continue
 		}

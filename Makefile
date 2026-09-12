@@ -1,7 +1,10 @@
-.PHONY: test vet compose-up compose-down migrate smoke owner-help
+.PHONY: test integration-test vet compose-up compose-down migrate smoke owner-help
 
 test:
 	go test ./...
+
+integration-test:
+	pwsh -File scripts/test-integration.ps1
 
 vet:
 	go vet ./...

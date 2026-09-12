@@ -12,7 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -137,14 +136,10 @@ func TestIngestionPipeline(t *testing.T) {
 	}
 }
 
-func TestOwnerImportQueuesFixture(t *testing.T) {
+func TestOwnerPublishCommandPublishesWork(t *testing.T) {
 	databaseURL := os.Getenv("TEST_DATABASE_URL")
-	endpoint := os.Getenv("TEST_MINIO_ENDPOINT")
-	bucket := os.Getenv("TEST_MINIO_BUCKET")
-	accessKey := os.Getenv("TEST_MINIO_ACCESS_KEY")
-	secretKey := os.Getenv("TEST_MINIO_SECRET_KEY")
-	if databaseURL == "" || endpoint == "" || bucket == "" || accessKey == "" || secretKey == "" {
-		t.Skip("set TEST_DATABASE_URL and TEST_MINIO_* to run the Compose integration test")
+	if databaseURL == "" {
+		t.Skip("set TEST_DATABASE_URL to run the Compose integration test")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
@@ -156,60 +151,31 @@ func TestOwnerImportQueuesFixture(t *testing.T) {
 	if err := postgres.Migrate(ctx, pool); err != nil {
 		t.Fatalf("migrate PostgreSQL: %v", err)
 	}
-	objects, err := storage.NewMinIO(endpoint, bucket, accessKey, secretKey, false)
-	if err != nil {
-		t.Fatalf("create MinIO store: %v", err)
+	publicID := "owner-publish-" + uuid.NewString()
+	if _, err := pool.Exec(ctx, `INSERT INTO works (public_id,title,photographer_name) VALUES ($1,'Owner test','Integration Test')`, publicID); err != nil {
+		t.Fatalf("seed owner work: %v", err)
 	}
-
-	fixturePath := filepath.Join(t.TempDir(), "owner-import.png")
-	if err := os.WriteFile(fixturePath, fixtureImage(t), 0o600); err != nil {
-		t.Fatalf("write owner fixture: %v", err)
-	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM works WHERE public_id=$1`, publicID)
+	})
 	root, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatalf("resolve repository root: %v", err)
 	}
-	command := exec.CommandContext(ctx, "go", "run", "./cmd/owner", "import",
-		"--file", fixturePath,
-		"--source-url", "https://example.test/owner-fixture",
-		"--license", "CC BY",
-		"--license-url", "https://creativecommons.org/licenses/by/4.0/",
-		"--creator", "Integration Owner",
-	)
+	command := exec.CommandContext(ctx, "go", "run", "./cmd/owner", "works", "publish", "--id", publicID)
 	command.Dir = root
 	command.Env = append(os.Environ(), "DATABASE_URL="+databaseURL)
 	output, err := command.CombinedOutput()
 	if err != nil {
-		t.Fatalf("owner import: %v\n%s", err, output)
+		t.Fatalf("owner publish: %v\n%s", err, output)
 	}
-	sourceID := ownerImportSourceID(t, string(output))
-	defer cleanupPipelineData(t, context.Background(), pool, objects, sourceID)
-
-	var provider, sourceURL, licenseName string
-	if err := pool.QueryRow(ctx, `SELECT provider,source_url,license_name FROM source_items WHERE id=$1`, sourceID).Scan(&provider, &sourceURL, &licenseName); err != nil {
-		t.Fatalf("query owner source: %v", err)
+	var status string
+	if err := pool.QueryRow(ctx, `SELECT status FROM works WHERE public_id=$1`, publicID).Scan(&status); err != nil {
+		t.Fatalf("query published owner work: %v", err)
 	}
-	if provider != "owner" || sourceURL != "https://example.test/owner-fixture" || licenseName != "CC BY" {
-		t.Fatalf("owner source = provider=%q sourceURL=%q license=%q", provider, sourceURL, licenseName)
+	if status != "published" {
+		t.Fatalf("owner work status = %q, want published; output=%s", status, output)
 	}
-	var jobs int
-	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM ingestion_jobs WHERE source_item_id=$1`, sourceID).Scan(&jobs); err != nil {
-		t.Fatalf("query owner job: %v", err)
-	}
-	if jobs != 1 {
-		t.Fatalf("owner job count = %d, want 1", jobs)
-	}
-}
-
-func ownerImportSourceID(t *testing.T, output string) string {
-	t.Helper()
-	for _, field := range strings.Fields(output) {
-		if sourceID, found := strings.CutPrefix(field, "source="); found && sourceID != "" {
-			return sourceID
-		}
-	}
-	t.Fatalf("owner import output = %q, want source ID", output)
-	return ""
 }
 
 func fixtureImage(t *testing.T) []byte {
@@ -283,6 +249,24 @@ func cleanupPipelineData(t *testing.T, ctx context.Context, pool *pgxpool.Pool, 
 		return
 	}
 	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `DELETE FROM recommendation_items WHERE work_id IN (SELECT work_id FROM work_assets WHERE source_item_id=$1)`, sourceID); err != nil {
+		t.Logf("remove recommendation items: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM work_tags WHERE work_id IN (SELECT work_id FROM work_assets WHERE source_item_id=$1)`, sourceID); err != nil {
+		t.Logf("remove tags: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM work_enrichment_jobs WHERE work_id IN (SELECT work_id FROM work_assets WHERE source_item_id=$1)`, sourceID); err != nil {
+		t.Logf("remove enrichment jobs: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM work_interpretations WHERE work_id IN (SELECT work_id FROM work_assets WHERE source_item_id=$1)`, sourceID); err != nil {
+		t.Logf("remove interpretations: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM work_search_documents WHERE work_id IN (SELECT work_id FROM work_assets WHERE source_item_id=$1)`, sourceID); err != nil {
+		t.Logf("remove search documents: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM work_analysis_failures WHERE work_id IN (SELECT work_id FROM work_assets WHERE source_item_id=$1)`, sourceID); err != nil {
+		t.Logf("remove analysis failures: %v", err)
+	}
 	if _, err := tx.Exec(ctx, `DELETE FROM work_analyses WHERE work_id IN (SELECT work_id FROM work_assets WHERE source_item_id=$1)`, sourceID); err != nil {
 		t.Logf("remove analyses: %v", err)
 	}

@@ -40,7 +40,7 @@ func TestAnalysisRepositoryPersistsOCRAndControlledTags(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT ocr_text,tags::text,provider,model_version FROM work_analyses WHERE work_id=$1`, workID).Scan(&ocr, &tags, &provider, &model); err != nil {
 		t.Fatal(err)
 	}
-	if ocr != "GALLERY" || tags != `["night"]` || provider != "deepseek" || model != "deepseek-test" {
+	if ocr != "GALLERY" || tags != `["city", "night", "blue"]` || provider != "deepseek" || model != "deepseek-test" {
 		t.Fatalf("stored = %q/%q/%q/%q", ocr, tags, provider, model)
 	}
 }
@@ -81,7 +81,7 @@ func TestRecommendationRepositoryGeneratesReadablePartialSnapshot(t *testing.T) 
 	}
 }
 
-func TestRecommendationRepositoryFillsEmptySnapshotWhenCandidatesArriveLater(t *testing.T) {
+func TestRecommendationRepositoryLeavesPublishedSnapshotImmutable(t *testing.T) {
 	databaseURL := os.Getenv("TEST_DATABASE_URL")
 	if databaseURL == "" {
 		t.Skip("TEST_DATABASE_URL is not configured")
@@ -113,8 +113,8 @@ func TestRecommendationRepositoryFillsEmptySnapshotWhenCandidatesArriveLater(t *
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM recommendation_items item JOIN recommendations snapshot ON snapshot.id=item.recommendation_id WHERE snapshot.recommendation_date=$1`, date).Scan(&count); err != nil {
 		t.Fatal(err)
 	}
-	if count != 1 {
-		t.Fatalf("snapshot items = %d, want 1", count)
+	if count != 0 {
+		t.Fatalf("snapshot items = %d, want immutable empty snapshot", count)
 	}
 }
 

@@ -64,10 +64,12 @@ func seedWork(t *testing.T, ctx context.Context, pool *pgxpool.Pool, id, status 
 	if err != nil {
 		t.Fatalf("seed work %q: %v", id, err)
 	}
-	_, err = pool.Exec(ctx, `INSERT INTO work_assets (work_id, kind, url, width, height, format)
-		SELECT id, 'display', 'https://example.com/' || public_id || '.webp', 1200, 800, 'webp' FROM works WHERE public_id = $1`, id)
-	if err != nil {
-		t.Fatalf("seed asset %q: %v", id, err)
+	for _, kind := range []string{"display", "thumbnail"} {
+		_, err = pool.Exec(ctx, `INSERT INTO work_assets (work_id, kind, url, width, height, format)
+			SELECT id, $2, 'https://example.com/' || public_id || '.webp', 1200, 800, 'webp' FROM works WHERE public_id = $1`, id, kind)
+		if err != nil {
+			t.Fatalf("seed %s asset %q: %v", kind, id, err)
+		}
 	}
 	_, err = pool.Exec(ctx, `INSERT INTO work_analyses (work_id, quality_score, confidence, rubric_version)
 		SELECT id, 80, 0.9, 'v1' FROM works WHERE public_id = $1`, id)

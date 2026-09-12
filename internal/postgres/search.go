@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -16,6 +17,11 @@ import (
 // It is deliberately idempotent so analysis and interpretation retries are safe.
 
 const maxSearchImageBytes = 10 << 20
+
+// errNoSearchImage is returned when a legacy work has no object-store-backed
+// asset. Such work can still be indexed lexically, but cannot receive an
+// image vector.
+var errNoSearchImage = errors.New("postgres: no object-store search image")
 
 func refreshSearchDocument(ctx context.Context, pool *pgxpool.Pool, workID string, embedding search.EmbeddingProvider, images storage.Reader) error {
 	text, err := loadSearchText(ctx, pool, workID)
@@ -38,6 +44,9 @@ func refreshSearchDocument(ctx context.Context, pool *pgxpool.Pool, workID strin
 		}
 		data, contentType, err := loadSearchImage(ctx, pool, workID, images)
 		if err != nil {
+			if errors.Is(err, errNoSearchImage) {
+				return saveSearchText(ctx, pool, workID, text)
+			}
 			return err
 		}
 		vector, err := imageEmbedding.EmbedImage(ctx, data, contentType)
@@ -106,10 +115,13 @@ func loadSearchImage(ctx context.Context, pool *pgxpool.Pool, workID string, ima
 	err := pool.QueryRow(ctx, `
 		SELECT object_key, format
 		FROM work_assets
-		WHERE work_id=$1
+		WHERE work_id=$1 AND NULLIF(object_key, '') IS NOT NULL
 		ORDER BY CASE kind WHEN 'display' THEN 0 WHEN 'original' THEN 1 ELSE 2 END
 		LIMIT 1`, workID).Scan(&key, &format)
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, "", errNoSearchImage
+		}
 		return nil, "", fmt.Errorf("postgres: find search image: %w", err)
 	}
 	body, object, err := images.Open(ctx, key)
