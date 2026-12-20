@@ -14,7 +14,7 @@ export const workFixtures = records.map(({ tags: _tags, thumbnail, image, ...wor
 type Extra = Omit<WorkDetail, keyof (typeof workFixtures)[number]>;
 
 export async function loadDetails(): Promise<Record<string, Extra>> {
-  const { default: details } = await import('../../../shared/catalog/details.json', { with: { type: 'json' } });
+  const { default: details } = await import('./catalog-details.ts');
   return details;
 }
 
