@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { workFixtures } from '../../infrastructure/local/fixtures.ts';
+import { localContentRepository } from '../../infrastructure/local/local-content-repository.ts';
 import { ContentError } from '../../application/errors/content-error.ts';
 import { dataResponse, errorResponse } from '../../application/http/content-response.ts';
 import { GET as getGallery } from '../../app/api/content/gallery/route.ts';
@@ -61,10 +63,13 @@ void test('gallery handler parses cursor, query, limit, and defaults to 48', asy
     new Set(limitedBody.data.items.map((item) => item.id)),
   ).size, 0);
 
-  const filtered = await getGallery(new Request('https://gallery.test/api/content/gallery?query=%E6%A4%8D%E7%89%A9'));
+  const query = workFixtures[0].category;
+  const queryString = new URLSearchParams({ query });
+  const filtered = await getGallery(new Request('https://gallery.test/api/content/gallery?' + queryString));
   const filteredBody = (await filtered.json()) as { data: { items: Array<{ category: string }> } };
-  assert.equal(filteredBody.data.items.length, 4);
-  assert.ok(filteredBody.data.items.every((item) => item.category.includes('植物')));
+  const expected = await localContentRepository.listWorks({ query, limit: 48 });
+  assert.ok(filteredBody.data.items.length > 0);
+  assert.deepEqual(filteredBody.data.items, expected.items);
 });
 
 void test('daily edit and work handlers parse route parameters', async () => {
@@ -73,9 +78,9 @@ void test('daily edit and work handlers parse route parameters', async () => {
   assert.equal(dailyBody.data.date, '2026-09-08');
   assert.equal(dailyBody.data.works.length, 12);
 
-  const work = await getWork(new Request('https://gallery.test'), { params: { id: 'work%2D3f002a09%2D3fd2%2D455e%2D8db0%2D95c1c8cff716' } });
+  const work = await getWork(new Request('https://gallery.test'), { params: { id: encodeURIComponent(workFixtures[0].id).replaceAll('-', '%2D') } });
   const workBody = (await work.json()) as { data: { id: string } };
-  assert.equal(workBody.data.id, 'work-3f002a09-3fd2-455e-8db0-95c1c8cff716');
+  assert.equal(workBody.data.id, workFixtures[0].id);
 });
 
 void test('route handlers use the uniform error response', async () => {

@@ -1,0 +1,422 @@
+{
+  "commons-113030211": {
+    "artistStatement": "Mountains of Wadi Shawka at sunrise, Al Hajar mountain range, UAE",
+    "localizedDescription": "阿联酋 Al Hajar 山脉的 Wadi Shawka 在日出时分的群山。",
+    "imageAnalysis": "画面以连续山脊构成横向分层，没有单一主体，山峦序列本身形成叙事。上方浅杏色天空留出负空间，主峰偏中上，左右山脊向两侧延展，视线顺着由暗到亮的层次向远处推进。前景近山压成深褐近黑的剪影，中景山体在半透明雾气中逐层变浅，后景轮廓最淡，形成明确纵深。暖色晨雾统一全片，受逆光影响，山脊边缘略亮，坡面几乎是柔和的单色块，动态范围主要落在前景暗部与天空高光之间。整体对比克制、节奏平稳，暗部细节较少、局部略显柔软，符合雾中远山低细节的观看距离。",
+    "promptZh": "横向构图的日出群山远景，多层次山脉由近及远连续交叠，画面上方约五分之一是浅杏色柔和天空，中央偏上有一座较突出的远峰，左右山脊向画框两侧延展并被裁切。前景底部是深褐近黑的山脊剪影，占据下方约四分之一，轮廓起伏清晰但内部细节很少；中景山峦呈灰褐与暖棕，层层变浅，远处山体被暖杏色晨雾淡化，轮廓柔和。侧逆光穿过雾气，山脊边缘略亮，坡面为低对比的柔和明暗过渡，色温偏暖，色彩局限在杏色、米色、浅褐、深褐之间，整体气质安静、辽阔、层次分明，写实风景照片质感。画面宽高比 4:3。",
+    "promptEn": "A wide landscape of layered mountain ranges at sunrise, arranged in horizontal bands that recede from foreground to background. The upper fifth is soft pale apricot sky, with a prominent distant peak slightly above center; ridges extend to both edges and are cropped by the frame. The bottom quarter is a dark brown, near-black foreground ridge silhouette with visible undulating contours and little internal detail. Midground mountains are gray-brown and warm brown, becoming progressively paler with distance, while the farthest ranges dissolve into warm apricot mist with soft outlines. Side backlight passes through haze, giving ridge edges slightly brighter rims and slopes gentle low-contrast tonal transitions. Warm color temperature, restrained palette of apricot, beige, light brown and dark brown, quiet and expansive mood, realistic landscape photograph quality. Aspect ratio 4:3.",
+    "negativePrompt": "额外主体，重复山脊，畸形山体轮廓，错误文字，水印，标志，过度锐化，过强对比，高饱和色彩，生硬描边，明显拼接痕迹，不自然光晕，噪点，低清晰度，卡通，插画",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Mountains_of_Wadi_Shawka_denoised.jpg",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "creditLine": "Original:  Florian Kriechbaumer\n\nDerivative work:  Aristeas · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-138344663": {
+    "artistStatement": "Canopy bed of Amantaka Suite in Amantaka luxury resort and hotel in Luang Prabang, Laos. Amantaka is one of the 34 properties operated by Aman Resorts, hospitality company founded by Indonesian hotelier Adrian Zecha in 1988, present in more than 20 countries. The hotel, located in a French colonial building, opened in September 2009. A boutique hotel, it contains 24 lavish suites, encircling a central courtyard and is designed with a mixture of traditional Lao furnishings and modern. The suites range in size from 70 to 120 square metres and include eight suites, four pool suites, eight Khan pool suites, two Mekong pool suites and two Amantaka pool suites. All of the rooms have a king-sized bed centre of the suites beneath a traditional high ceiling. They are painted in white and have mahogany or dark wood furnishings and windows. The rooms are reported to be between 1,100 USD and 1,900 USD a night.",
+    "localizedDescription": "老挝琅勃拉邦安缦塔卡度假酒店套房中的四柱纱帐床。安缦塔卡是印度尼西亚酒店经营者阿德里安·泽查于1988年创立的安缦度假酒店集团旗下34家酒店之一，业务遍及20多个国家。这家酒店位于一座法国殖民风格建筑内，于2009年9月开业。作为精品酒店，它拥有24间豪华套房，环绕中央庭院，设计融合传统老挝家具与现代风格。套房面积从70至120平方米不等，包括八间套房、四间泳池套房、八间可汗泳池套房、两间湄公河泳池套房和两间安缦塔卡泳池套房。所有客房均在套房中央的高挑传统天花板下配有一张特大号床。客房以白色为主，配有红木或深色木质家具和窗户。据报道客房每晚价格在1100至1900美元之间。",
+    "imageAnalysis": "画面以一张白色四柱纱帐床为唯一主体，正面居中，床架与纱帐共同形成近似对称的框架，视觉重心稳稳落在床面。两侧门洞、拱形开口和深色百叶窗向左右对称展开，把视线由前景砖地引向床后墙面，纵深清楚。前景为有反光的石砖地面，中景是床、枕垫与床头柜，后景为白墙、壁灯及两侧窗外绿意。室内暖光从床头两侧漫开，窗外偏冷的自然光从左右进入，白纱、白墙与深木色家具形成柔和的明暗层次。画面规整、安静，透视基本端正，纱帐褶皱与木构细节清晰；广角感使边缘略有拉伸，床的正面与双侧空间关系仍完整。",
+    "promptZh": "正面平视的酒店套房卧室，一张白色四柱纱帐床严格居中，约占画面中央三分之二。深红褐色木质床架和四根立柱，顶部横梁挂有半透明白色纱帐，纱帐自左右向床后垂落并形成尖拱形开口；床上铺白色床单和两只白色大枕头，前方有两只深灰色小靠枕，床中部横放灰色织物，中央置一只黑色圆形托盘。床头后方是白色墙面与深色藤编床头板，左右各有一盏黑色壁灯，两侧各摆一张深色圆形床头柜。床两侧为对称的拱形门洞和深灰绿色木框玻璃门，最外侧是带深色格框的高窗，窗外可见绿色植物。前景为米灰褐色方形石砖地面，带轻微反光；墙面与高天花板为暖白色。室内暖黄灯光与窗外偏冷的自然光并置，色彩以白、暖米色、深棕和灰色为主，木、纱、亚麻与石材质感清楚。构图对称、纵深明确，广角室内视角，画面宽高比 3:2。",
+    "promptEn": "A front-facing, eye-level interior photograph of a luxury suite bedroom. A white canopy bed with a dark reddish-brown wooden frame is centered, occupying roughly the middle two-thirds of the image. Four tall wooden posts and a top beam support sheer white curtains that drape from both sides toward the back of the bed, forming a pointed arch-shaped opening. White bedding and two large white pillows rest below two smaller dark gray cushions; a gray fabric runner crosses the bed, with a black round tray at its center. Behind the bed are a white wall, a dark woven headboard, two black wall sconces, and two dark round bedside tables. Symmetrical arched doorways with dark gray-green wooden glass doors flank the bed, and dark-framed high windows at both outer edges reveal green foliage outside. The foreground is a reflective beige-gray square stone tile floor; walls and the high ceiling are warm white. Warm yellow interior lamps contrast with cooler natural light from the windows. The palette is white, warm beige, dark brown, and gray, with visible wood, sheer fabric, linen, and stone textures. Symmetrical, deep spatial layout, wide-angle interior view, aspect ratio 3:2.",
+    "negativePrompt": "额外主体、重复的床、重复家具、人物、畸形结构、扭曲的床边、错误透视、杂乱纱帐、错误文字、水印、标志、过度锐化、过曝高光、不自然色彩、低清晰度、伪影。",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Canopy_bed_of_Amantaka_Suite_in_Amantaka_luxury_Resort_%26_Hotel_in_Luang_Prabang_Laos.jpg",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "creditLine": "Basile Morin · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-108799233": {
+    "artistStatement": "A lesser yellowlegs (Tringa flavipes) foraging in Jamaica Bay Wildlife Refuge, Queens, New York, United States. They are wading birds in the sandpiper family which prefer marshy environments, and are found throughout North and South America.",
+    "localizedDescription": "一只小黄脚鹬在纽约皇后区牙买加湾野生动物保护区觅食。它们属于鹬科涉禽，偏好沼泽环境，分布于南北美洲。",
+    "imageAnalysis": "低视角横构图以一只侧身涉水的小黄脚鹬为主体，鸟身横向展开，喙尖衔着细长水草，先牵出视线，再由黄色双足落向浅水中的倒影。主体位于画面中上部，尾羽与头部形成舒展的轴线，倒影向下延伸，与上方留白构成平衡。背景是柔和虚化的绿色水面，水面横纹在前景形成重复的节奏；鸟体羽纹清晰，白腹、褐斑与黄足在暗绿背景中有自然明暗分离。侧光勾勒头颈、喙缘和足部，水草末端及脚边水滴提供短暂动态，倒影虽受水纹扰动仍可辨认，整体色彩统一，边缘裁切克制，主体细节与空间层次完成度较高。",
+    "promptZh": "一只小黄脚鹬在浅绿色水面上侧身涉水觅食，身体横向舒展，头朝右，黑色长喙衔着一根细长绿色水草，水草沿喙尖向下垂；鸟有褐色头顶和背部、黑白相间的羽斑、白色腹部、细长黄色双腿，脚浸在浅水中。低机位近水视角，横画幅，主体位于画面中上部，完整保留身体与脚部，右侧喙尖和水草形成延伸；上半部是柔和虚化的绿色水面，下半部保留较清楚的鸟与黄色腿部倒影，水面细纹横向重复，倒影略受水波扭曲。自然侧光使羽毛、喙缘、黄色足部和脚边水滴清晰，白腹与深绿背景形成明暗层次，整体安静、自然、写实，生态摄影质感，细节清晰但水背景柔和。横画幅，宽高比 3:2。",
+    "promptEn": "A lesser yellowlegs wading sideways in shallow green water, foraging, body stretched horizontally, head facing right, long black bill holding a thin green aquatic weed that hangs down from the bill tip; brown crown and back, black-and-white patterned plumage, white belly, slender yellow legs, feet in shallow water. Low near-water viewpoint, horizontal composition, subject in the upper-middle area, full body and feet retained, bill tip and plant extending to the right; softly blurred green water occupies the upper background, a clear reflection of the bird and yellow legs appears below, fine horizontal water ripples repeat across the frame, reflection slightly distorted by ripples. Natural side light reveals feather detail, bill edges, yellow feet, and droplets at the feet; white belly and dark green background create natural tonal separation. Quiet, natural, realistic wildlife photography, crisp subject against soft water, 3:2 aspect ratio.",
+    "negativePrompt": "额外鸟类或重复主体，主体缺失或数量错误，畸形鸟喙、腿部或脚趾，多余肢体，羽毛结构错误，不自然的倒影，文字、水印、签名、边框，过度锐化，过饱和，生硬光晕，拼接痕迹，模糊主体。",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lesser_yellowlegs_at_JBWR_(30664).jpg",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "creditLine": "Rhododendrites · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-134211": {
+    "artistStatement": "Caldera de Taruriente National Park, La Palma, Canary Islands (Spain).",
+    "localizedDescription": "塔武连特火山口国家公园，拉帕尔马岛，加那利群岛（西班牙）。",
+    "imageAnalysis": "这是一幅以纵向谷地和横向云带相互交切的自然风景。两侧深色山坡由画面左右向中部收束，形成清晰的V形谷地；白色云海悬在山腰，把远山与下方密林分隔成前后层次。前景松树树冠从底部和两侧进入画面，构成天然框景，也把视线推向中央较亮的谷底。上方大面积蓝天和中部云带形成明亮色块，与深绿林坡和较暗的岩壁拉开明暗层次。光线从上方照亮云顶和树梢，林中及谷壁保留较深阴影，使纵深与山体起伏更明显。整体细节清楚、色彩自然，但前景暗部略重，边缘树冠和谷底细节稍受压缩。",
+    "promptZh": "横向自然风景照片，宽阔火山峡谷自画面中下部向远处延伸，两侧陡峭山坡覆盖密集深绿色松林，山坡与岩壁向中央收束，形成明显V形谷地。中景一条厚实的白色云带横向盘绕在山腰，云顶受光发亮，云下林坡处于较深阴影；远处谷底与山脊被云层部分遮挡。前景有大片松树树冠和细长树干，从底部、左侧及右侧边缘进入画面，组成天然框景，树梢受光呈鲜绿，左侧及林间阴影较深。画面上方是干净明亮的蓝天，约占上部区域；整体以蓝、白、深绿和近黑岩影为主，色彩自然，层次由前景松林、中景云带和远处山脊依次展开。晴天侧上方自然光，云层与林木边缘清楚，远景略有压缩感，整体安静开阔，真实自然摄影质感。画面宽高比约为4:3。",
+    "promptEn": "A horizontal natural landscape photograph of a wide volcanic canyon receding from the lower center into the distance, with steep slopes on both sides densely covered in dark green pine forest and rocky cliffs converging into a clear V-shaped valley. A thick white cloud band stretches horizontally across the midground mountainside, its sunlit top bright and clean while the forest below falls into deep shadow; distant valley floor and ridgelines are partly hidden by the clouds. Large pine crowns and slender trunks enter from the bottom, left and right edges as a natural foreground frame, with sunlit treetops in fresh green and dark shadows in the forest. A broad, clear blue sky fills the upper part of the image. The palette is mainly blue, white, deep green and near-black rock shadow, with natural color and layered depth from foreground pines to the midground cloud band and distant ridges. Clear daylight from above, crisp cloud and foliage edges, slightly compressed distant view, calm open atmosphere, realistic nature photography. Aspect ratio approximately 4:3.",
+    "negativePrompt": "额外主体、重复的树或云层、物体融合、畸形树干、断裂枝条、错误文字、水印、标志、过度锐化、过度饱和、不自然的合成感、模糊失焦、明显噪点、严重过曝、暗部完全死黑、伪影、错误透视、边界裁切异常",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Caldera_de_Taburiente_La_Palma.jpg",
+      "licenseName": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+      "creditLine": "I, Luc Viatour · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-124751480": {
+    "artistStatement": "The summit of Gokyo Ri. Ngozumpa glacier, the largest and longest glacier in the Himalayas, is right below, along with commanding views over nearby Cholatse, Taboche, Kangtega, Thamserku and other peaks. Gokyo Ri, Gokyo Lake, Nepal, Himalayas.",
+    "localizedDescription": "从戈基奥里峰顶俯瞰，画面下方是尼泊尔喜马拉雅山脉中规模最大、长度最长的冰川——恩戈尊巴冰川，同时可远眺附近的乔拉策峰、塔波切峰、康特加峰、坦瑟库峰等群峰。戈基奥里峰，戈基奥湖，尼泊尔，喜马拉雅山脉。",
+    "imageAnalysis": "画面从高处俯拍，下方碎石坡铺满画面底边，两名徒步者与左侧小型建筑提供尺度参照。青蓝色湖泊横卧中下景，向左下方收窄；左侧浅灰色冰川纹理与右侧深褐山坡形成质地和明暗对照。远处雪峰被横贯的云带部分遮挡，蓝天占据上方，视线沿湖岸、冰川与山谷向雪峰递进。侧光使雪峰和云层亮部突出，深色山体保留暗部层次，湖水与赭褐地表形成冷暖对比。广角纵深明显，整体清晰，但雪山与云的高光略强，前景边缘细节较密。",
+    "promptZh": "横幅高山景观照片，从碎石山顶俯视：画面底部是赭褐色荒坡与密集灰色岩块，坡面偏右站立两名很小的徒步者，一人穿红色，一人穿深色；左下方坡脚有一组蓝白屋顶的小建筑。中下部横卧一片明亮青蓝色高山湖泊，湖面狭长弯曲，左侧山坡夹住岸线。湖泊左后方是大面积浅灰白色冰川，布满冰碛和裂隙纹理；右后方是深褐色大山坡，右上有积雪斑驳的峰脊。远处一列雪山横贯画面，左侧雪峰高耸，中央雪峰尖峭，右侧深色岩壁覆雪，白色云团沿山腰横向缠绕并遮住部分山峰。上方为晴朗深蓝天空。侧向日光勾出雪面、云层和岩坡的明暗，雪峰高光很亮，暗山体和碎石仍有细节；青蓝湖水与褐色地表形成冷暖对比。前景细节密，湖谷向远处层层收缩，整体是清晰、开阔、冷峻的高原山地摄影风格。画面宽高比1.5:1。",
+    "promptEn": "A wide horizontal high-altitude landscape photograph seen from a rocky summit: the bottom foreground is an ochre-brown desolate slope scattered with dense gray rocks, with two tiny hikers standing on the right side of the slope, one in red and one in dark clothing; a small cluster of blue-and-white roofed buildings sits at the lower left foot of the slope. Across the lower middle is a vivid turquoise high mountain lake, long and curved, enclosed by dark brown hillsides. Behind it on the left is a broad pale gray-white glacier textured with moraine and crevasse patterns; on the right is a large dark brown mountain slope with patches of snow along its upper ridge. A distant chain of snowy peaks spans the horizon, with a tall snowy summit on the left, sharp peaks in the center, and dark snow-dusted rock walls on the right. White clouds wrap horizontally around the mountains, partly obscuring the peaks. The upper sky is clear deep blue. Side sunlight highlights snow, clouds and rocky slopes, with very bright highlights on snow peaks while dark mountains and foreground rocks retain detail; turquoise water contrasts coolly with warm brown terrain. Dense foreground texture, the lake valley recedes in layers, clear and expansive cold alpine photographic style. Aspect ratio 1.5:1.",
+    "negativePrompt": "额外的人物、多出来的建筑、重复的湖泊或山峰、畸变的山体轮廓、不自然的冰川纹理、错误文字、水印、标志、过度锐化、过度饱和、塑料感色彩、模糊雪峰、不存在的道路或现代设施、画面裁断主体。",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Gokyo_Ri_summit,_Gokyo_Lake,_Nepal,_Himalayas.jpg",
+      "licenseName": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "creditLine": "© Vyacheslav Argenberg · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-11393212": {
+    "artistStatement": "Landscape as seen from Laugavegur hiking trail, Iceland. Grashagakvisl River in the front.",
+    "localizedDescription": "从冰岛劳加维格徒步路线看到的风景。前方是格拉沙加克维斯尔河。",
+    "imageAnalysis": "画面以中央尖峭山体为核心，两侧草坡向中间收拢，形成稳定的围合结构；蜿蜒溪流从前景偏左向中景延伸，成为清晰的视觉动线，引导视线进入谷地。前景砾石滩与右侧绿色草甸构成冷暖、粗细的材质对比，中景坡面层叠，远处雪峰与灰云压低天际，强化纵深。阴天散射光较均匀，河面局部反光偏亮，山坡亮部与谷底暗部形成明暗层次。整体完成度良好，远近细节可辨，天空略显压暗，溪流高光稍硬，呈现开阔而克制的山地景观。",
+    "promptZh": "宽阔的山地河谷景观，中央一座深灰褐色尖峰山体，山坡覆盖黄绿色草地，远处右侧可见带积雪的蓝色山脉，左侧有较低的深色山峰；前景是布满棕灰色砾石的河床，一条浅蓝白色溪流从左下方蜿蜒流向右上方的谷地，溪水有白色湍流反光；右侧和左侧为绿色草坡，右下方有深褐色土路，谷地右侧中景有一个极小的行走人物；天空布满灰白与深灰色层云，阴天散射光，冷灰色天空与黄绿色草坡、灰褐色砾石形成对比；中景山丘层叠，远山带浅雾，宽画幅纵深构图，主体山脉位于画面中央，溪流作为引导线，前景、中景、远景层次清楚，写实自然风光摄影质感，细节清晰，画面宽高比约为16:9。",
+    "promptEn": "A wide mountain valley landscape with a dark gray-brown pointed central mountain, slopes covered in yellow-green grass, distant blue mountains with snow patches on the right, and lower dark peaks on the left; in the foreground a broad brown-gray gravel riverbed, a pale blue-white stream winding from the lower left toward the upper-right valley with bright white rapids; green grassy slopes on both sides, a dark brown dirt path in the lower-right foreground, and one tiny walking figure on the right side of the middle ground; an overcast sky filled with layered gray-white and dark gray clouds, soft diffused daylight, cool gray sky contrasting with yellow-green grass and gray-brown stones; layered middle-ground hills, hazy distant mountains, wide-format composition with strong depth, the central mountain as the main subject and the stream as a leading line, clear foreground, middle-ground and background layers, realistic natural landscape photography, crisp details, approximately 16:9 aspect ratio.",
+    "negativePrompt": "额外主体，人物过多，重复物体，畸形，错误文字，水印，标志，过度锐化，过饱和，明显塑料质感，油画涂抹感，天空过曝，严重噪点，模糊失焦，拼接痕迹",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Landscape_during_Laugavegur_hiking_trail_2-CA_reduced.jpg",
+      "licenseName": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+      "creditLine": "Chmee2/Valtameri · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-114956623": {
+    "artistStatement": "Water reflection of stringy gray and white clouds in a pond on a sand beach of Don Khon with rocks at sunrise, Si Phan Don, Laos. Contre-jour photograph, high-dynamic-range imaging.",
+    "localizedDescription": "旭日初升时，四五千岛地区东孔岛沙质河滩上，带岩块的水洼倒映着条状灰白云层；逆光高动态范围影像。",
+    "imageAnalysis": "画面以滩岸水洼为前景，大片天空占据上半部，两者借水面倒影形成上下呼应。低视角广角取景让近处沙地与岩块沿画面两侧展开，中央深色水面成为重心，视觉动线由下方水洼向内汇聚，再随倒影上升至鱼鳞状云层。天空为蓝灰底色，条状灰白云密集排列，低处透出暖色亮光；水面较暗，清晰复现云形与岸线树影。逆光使岩石和灌木呈低明度剪影，沙地保留颗粒质感。层次由暗岩岸、水面倒影、远处树线与高空云层层层递进；高动态范围处理兼顾亮云与暗部，整体结构稳定、细节克制，呈现安静开阔的晨间质地。",
+    "promptZh": "广角低视角拍摄的户外自然风景，画面上半部是大面积蓝色与蓝灰色天空，均匀铺满细密鱼鳞状条带云，云体灰白、边缘受低角度暖光勾勒，地平线附近透出淡金与浅黄；中间是一道低矮深绿色灌木与树木剪影，右侧和中部为深灰、黑灰色层状岩岸与碎石，左侧是浅米色沙地与稀疏绿植；前景地面有粗糙沙土、小石和零星草芽，中央偏下是一处不规则浅水洼，水面平静，清楚倒映上方云层、暖色天光与岸边树影，右侧水边有浅色小石块。整体为逆光，暗部岩石偏冷偏暗，天空和倒影中的暖光形成冷暖对比，沙地呈灰褐与米色，细节密集但过渡自然。横向构图，宽高比约3:2。",
+    "promptEn": "Wide-angle, low-viewpoint outdoor landscape photograph. The upper half is an expansive blue and blue-gray sky covered with dense, evenly spaced fish-scale bands of gray-white clouds, their edges outlined by low-angle warm light, with pale gold and yellow near the horizon. Across the middle is a low silhouette of dark green shrubs and trees; layered dark gray and charcoal rocks and rubble occupy the right and center, while pale beige sand and sparse green plants lie on the left. The foreground contains rough sandy soil, small stones and scattered grass shoots. In the lower center is an irregular shallow pond with calm water that clearly reflects the clouds above, warm sky light and shoreline trees; a few pale stones sit near the water on the right. The scene is backlit, with cool dark rocks contrasting against warm sky highlights, gray-brown and beige sand, dense detail and natural tonal transitions. Horizontal composition, aspect ratio approximately 3:2.",
+    "negativePrompt": "额外主体，重复物体，畸形岩石，扭曲的水面倒影，错误文字，水印，签名，过度锐化，过曝死白，死黑暗部，塑料质感，明显接缝，杂乱伪影，卡通化，插画化",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Water_reflection_of_stringy_gray_and_white_clouds_in_a_pond_on_a_sand_beach_of_Don_Khon_at_sunrise_in_Laos.jpg",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "creditLine": "Basile Morin · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-1226206": {
+    "artistStatement": "View from Arni to Chli Windgällen (2986m, in front) and the Groß Windgällen (3188m, behind) in the Canton of Uri/Switzerland",
+    "localizedDescription": "从阿尔尼眺望乌里州前方的Chli Windgällen峰（2986米）与后方的Groß Windgällen峰（3188米）。",
+    "imageAnalysis": "横幅画面以草坡与木屋为前景，岩峰为远景，村舍沿坡面错落排布，形成由左下向右上延伸的视觉动线。近处的石墙、柴屋和浅色小径将视线引入中景，深绿针叶林与浅绿草坡交替，分割出清楚的前中后景；右侧高耸岩峰占据画面上部，成为重心，并与左侧林木构成平衡。日光从上方偏侧照亮草坡和房屋，木墙、铁皮屋顶与岩面保留明暗层次；蓝天与积云保持较大负空间。整体色彩温暖而克制，村舍尺度与山体形成对照，细节清晰，透视与地平关系稳定。",
+    "promptZh": "横幅山地村落风景，前景是起伏的鲜绿色草坡、零散灰岩石块与低矮石墙，一条窄土路从画面下方偏右蜿蜒而上，通往中景的木屋；草坡上分布多座瑞士阿尔卑斯式木屋，红褐色木墙、深灰色和锈红色屋顶、白色或浅色底层、小窗与绿色窗框，其中左侧较高处有一栋橘红色小屋，中央偏左和偏右各有木屋，右下有一栋带锈红屋顶的长棚屋，右侧坡面还有几栋体积较小的深色木屋。中景左侧和中上部是浓密的深绿色针叶林与少量浅绿色阔叶树，树木沿山坡形成斜向层次；右后方一座灰白色陡峭岩峰高耸，岩壁纹理和阴影清晰，山脚有深色森林，远处还有较低山脊。上方是浅蓝天空与大块白云，局部云层掠过岩峰，柔和自然日光从侧上方照亮草坡和屋顶，形成绿色、红褐色、灰白色与蓝色之间的冷暖对比，空间由近处草坡和道路逐层过渡到村舍、树林与岩峰，画面清晰细致、安静开阔。画面宽高比为3:2。",
+    "promptEn": "A horizontal alpine village landscape: rolling bright green grass slopes, scattered gray rocks and low stone walls in the foreground, with a narrow dirt path winding up from the lower center-right toward wooden chalets in the middle distance. Several Swiss Alpine-style wooden houses sit across the slope, with reddish-brown timber walls, dark gray and rust-red roofs, white or pale lower stories, small windows and green shutters; a small orange-red house stands higher on the left, chalets appear near the center-left and center, a long rust-roofed shed sits lower right, and smaller dark wooden buildings dot the right slope. Dense dark green conifers and a few lighter broadleaf trees occupy the middle-left and upper-middle hillside, creating diagonal layers. A steep gray rocky peak rises on the right background, with clear crags, shadowed faces and a dark forested lower slope, plus a lower ridge farther back. Pale blue sky and large white clouds fill the top, with a cloud edge near the peak; soft natural side-top sunlight illuminates the grass and roofs, producing cool-warm contrast among green, reddish brown, gray-white and blue. The composition transitions from foreground grass and path to houses, forest and mountain, clear and detailed with a quiet, expansive atmosphere. Aspect ratio 3:2.",
+    "negativePrompt": "额外主体，重复建筑，重复山峰，畸形房屋，扭曲屋顶，错误透视，断裂道路，漂浮石块，不自然树木，过度锐化，过饱和，过暗阴影，死白天空，模糊，噪点，文字，标识，水印，边框，低分辨率，拼贴感，卡通化，3D渲染感",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Landscape_Arnisee-region.JPG",
+      "licenseName": "CC BY-SA 2.5",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.5",
+      "creditLine": "Simon Koopmann · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-141842609": {
+    "artistStatement": "Water reflection of sunset with gray and orange clouds over the Xe Don River, and three boats moored to the bank in Pakse, Laos.",
+    "localizedDescription": "色东河上空的日落云层在水面形成倒影，三艘船停泊在河岸旁。",
+    "imageAnalysis": "这是一幅横向宽画幅的暮色河景。左下角并排停泊的三艘船构成前景锚点，岸坡、草丛与船身细节略杂，却为开阔河面建立尺度。远岸是一道低矮横线，树影和房屋剪影将天空与水面分层；河面倒影向右延展，成为连接前后景的视觉通道。光线从云隙透出，暖金色照在船篷、云缘和水面，厚重云层与河岸则保持冷灰蓝调，形成克制的冷暖对照。大面积阴云压住天空，上方亮云与小片金色开口引导视线，整体重心落在左下的船与右侧明亮倒影之间。画面细节总体清晰，亮部控制尚可，暗部仍见纹理；远岸略软，使视线更多停留在船只和反光上。",
+    "promptZh": "横向宽幅河景摄影，宽阔平静的河面占据画面中下部，左下方近岸有三艘并排停泊的长船，船体为深灰蓝、棕红与暗木色，带棚顶和窄长船篷，细绳与岸边相连；前景是红褐色土坡、低矮绿草和几簇灌木，边缘略显拥挤。远处河岸横贯画面，排列着低矮房屋、密集树影与几棵棕榈树，岸线把天空和水面分开。天空上部布满层层厚重灰蓝与深灰云团，云缘和云隙透出暖金色、橙黄色夕光，右上方云层较亮，画面左侧和中部有大面积暗云。河面平静，映出灰色云层、金色天光、远岸树影和船只的柔和倒影，倒影向右下方延伸。低视角，船只为前景视觉锚点，河岸形成水平引导线，天空与水面大体分层，冷灰蓝与暖金橙对比明显，细节丰富但不过度锐利，整体安静、舒展、带有暮色氛围。宽高比16:9。",
+    "promptEn": "Water reflection of sunset with gray and orange clouds over a wide calm river, horizontal landscape composition. In the lower left foreground, three long moored boats sit side by side beside the bank, with dark gray-blue hulls, brown-red and dark wooden cabin sections, roof canopies, narrow boat covers, and thin ropes tied to shore. The immediate foreground is a reddish-brown earthen bank with low green grass and several small shrubs, slightly crowded at the edge. A low far bank runs across the image with small houses, dense dark tree silhouettes, and a few palm trees, dividing sky and water. Heavy layered gray-blue and dark gray clouds fill the upper sky, with warm golden-orange sunset light shining through gaps and along cloud edges; the upper right clouds are brighter while dark cloud masses dominate the left and center. The still river reflects the gray clouds, golden glow, distant trees, and boats in soft elongated reflections toward the lower right. Low viewpoint, boats as the foreground anchor, horizontal shoreline as a leading line, layered sky and water, cool gray-blue tones contrasted with warm gold and orange, rich but natural detail, quiet expansive dusk atmosphere. 16:9 aspect ratio.",
+    "negativePrompt": "额外主体，重复船只，畸形船体，文字，水印，标志，过度锐化，过度饱和，卡通化，插画化，塑料质感，噪点，严重色差，畸变，模糊主体，断裂反射",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Water_reflection_of_sunset_with_gray_and_orange_clouds_and_boats_moored_to_the_bank_in_Pakse_Laos.jpg",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "creditLine": "Basile Morin · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-159279095": {
+    "artistStatement": "View in northeast direction from the parking lot at Mirador Astronómico de Sicasumbre, Pájara, Fuerteventura, Spain",
+    "localizedDescription": "从西班牙富埃特文图拉帕哈拉西卡松布雷天文观景台停车场向东北方向远眺",
+    "imageAnalysis": "画面以连续起伏的荒丘为主体，没有单一焦点，视线沿多道山脊由左下方斜向右上方推进。前景的两面坡地形成夹角，夹出深色沟谷；中景山脊层叠遮挡，谷底与背光坡面压暗，亮坡则呈黄褐、赭金色，构成稳定而渐进的纵深。自然侧光从画面右侧照亮坡面，突出碎石、细小冲沟与侵蚀纹理，同时在沟侧留下清晰明暗分界。上方远处丘陵被压平为浅色带，与较暗的前中景形成色阶。长幅横向裁切让山脊节奏向两侧延伸，纹理细节清楚，明暗区均有层次，整体呈现干燥、开阔而克制的自然地貌。",
+    "promptZh": "横向广角眺望连绵的干旱荒丘，画面中没有天空，远处浅米色和淡黄褐色丘陵在上方逐渐压低，中景多道裸露山脊从左下方向右上方斜向延伸、彼此遮挡，浅黄褐色亮坡与深灰褐、赭褐色背光沟谷交替；前景左下和右下各有一片陡斜的土黄色坡地，坡面布满细碎砾石、短草痕迹、颗粒与细小侵蚀沟槽，两面坡地之间形成较深的褐色谷地。自然侧光从右侧照来，亮坡纹理清晰，沟谷背光面保留暗部细节，土黄、砂褐、赭红和灰褐色分布自然，远处颜色更浅、细节更简略，整体开阔、干燥、层叠感强，真实自然风景摄影质感，横幅构图，画面宽高比 3:2。",
+    "promptEn": "A wide horizontal view across continuous arid hills, with no sky visible. Pale beige and sandy yellow-brown hills recede and flatten along the upper edge, while multiple bare ridges sweep diagonally from the lower left toward the upper right, overlapping one another. Sunlit slopes in light ocher and tan alternate with shaded gullies and back slopes in dark gray-brown and reddish brown. In the foreground, two steep ocher slopes enter from the lower left and lower right, covered with small stones, sparse dry vegetation marks, rough granular soil, and fine erosion channels; between them lies a darker recessed valley. Natural side light comes from the right, sharply revealing slope texture while keeping detail in the shadows. Sandy yellow, warm brown, ocher, and gray-brown tones create clear depth, with paler, simpler hills in the distance, an open dry desert landscape, realistic natural landscape photography, layered composition, wide landscape framing, aspect ratio 3:2.",
+    "negativePrompt": "额外主体，重复山丘，畸形地形，扭曲的山脊，错误透视，不自然分形纹理，过度锐化，过度饱和，过曝高光，死黑暗部，生硬光晕，塑料质感，文字，水印，标志，边框，天空，人物，建筑",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Pajara_(Fuerteventura,_Spain),_Mirador_Astron%C3%B3mico_de_Sicasumbre,_Ausblick_--_2025_--_7140.jpg",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "creditLine": "Dietmar Rabich · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-33021356": {
+    "artistStatement": "Mount Petros, Carpathian Biosphere Reserve, Zakarpattia Oblast, Ukraine.",
+    "localizedDescription": "佩特罗斯山，喀尔巴阡生物圈保护区，扎卡尔帕季亚州，乌克兰。",
+    "imageAnalysis": "画面以一道自左下向右上抬升的山脊为主轴，围栏沿脊线延伸，成为清楚的引导线；脊上孤立的针叶树恰在偏右的视觉焦点，与下方雾中成组的树影形成呼应。前景被乳白色晨雾大段覆盖，中景深色林带横穿画面，后方浅蓝远山在薄雾中显露，形成由浓到淡的多重纵深。上方蓝天与暖白雾气构成克制的冷暖对比，侧上方的柔和晨光勾出树冠与屋面边缘，背光山体则保持低饱和的蓝绿色。雾层遮住坡面，使树与围栏像从留白中浮现，节奏安静；整体细节略有空气透视造成的软化，但主体轮廓清晰，明暗过渡自然。",
+    "promptZh": "横构图山地风光，画面上方是淡蓝色晴空和薄云，远处有被薄雾柔化的蓝灰色山峰；中部一条深蓝绿色针叶林带横贯，林带前后漂浮着层层暖白色晨雾；一条草绿色山脊从左下向右上抬升，脊线上有细长围栏，偏右处立着一棵孤立的高大针叶树，最右侧坡顶有一座深色小屋；山脊下方和画面底部的大团浓雾中隐约露出多棵针叶树树梢。前景雾气占据下半部并遮住坡面，远山、林带与近处山脊形成清晰但柔和的空气透视层次。柔和侧上方晨光，冷蓝天空与暖白雾气对比，深绿林木、淡蓝远山、乳白雾层，安静、克制的自然摄影质感，细节略显柔和。画面宽高比7:4。",
+    "promptEn": "Horizontal mountain landscape photograph: a pale blue sky with thin clouds at the top, distant blue-gray peaks softened by mist; a dark blue-green conifer belt runs across the middle with layered warm white morning fog drifting in front of and behind it; a grassy green ridge rises diagonally from lower left to upper right, edged by a thin fence, with one isolated tall conifer near the right of center and a small dark-roofed hut at the far right crest; below the ridge and along the bottom, the tops of several conifers emerge from thick fog. Foreground mist fills the lower half and obscures the slope, creating distinct yet soft aerial perspective between near ridge, dark forest belt, and distant mountains. Soft light from the upper side, restrained contrast between cool blue sky and warm white fog, deep green trees, blue-gray peaks, creamy mist, quiet natural photographic mood, slightly soft detail. Aspect ratio 7:4.",
+    "negativePrompt": "额外主体，重复的树，多余的小屋或围栏，畸形树木，断裂围栏，错误文字，水印，logo，过饱和，过度锐化，HDR光晕，塑料质感，噪点，色带，明显的拼接痕迹",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Tam_za_tumanamy_Goverla.jpg",
+      "licenseName": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "creditLine": "Михайло Пецкович, Львів · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-107112149": {
+    "artistStatement": "Cervus nippon in Kremenets Hills, Ternopil Oblast, Ukraine.",
+    "localizedDescription": "乌克兰捷尔诺波尔州克列梅涅茨山区的梅花鹿。",
+    "imageAnalysis": "三只鹿聚在画面中下部的雪地上，前后错位、身体相互遮挡，形成紧凑的视觉重心；它们朝向略有不同，竖起的耳朵让群像保持安静而警觉的状态。左侧树干与上方横斜的枯枝构成框景，也把视线引向鹿群。右侧与顶部留出大片深蓝背景，使主体从冷调林景中分离。斜射暖光落在鹿的皮毛和耳缘，勾勒轮廓，并照亮雪面；远处林影虚化，近景雪地有轻微起伏和纹理。暖棕主体与冷蓝雪景形成克制的冷暖对照，明暗层次保留完整，观看距离和清晰度让皮毛、枝条与雪面的质感可辨。",
+    "promptZh": "横向野生动物摄影，三只棕褐色梅花鹿紧靠站在雪地中下部，前后错位并相互部分遮挡，三只均竖耳，分别朝向正面与略侧方。画面左侧有一棵深色树干，上方横斜伸展的细密枯枝共同形成框景；鹿群位于画面中部偏下，右侧和上方留出大片深蓝色虚化树林负空间。斜射暖阳从侧后方照亮鹿的皮毛、头顶和耳缘，勾出明亮轮廓，雪面有柔和起伏、阴影和细碎枯枝。前景雪地较虚且带冷蓝阴影，中景鹿群清晰，背景深蓝暗部柔和虚化，暖棕与冷蓝形成对比，整体安静、警觉、清冷而克制。画面宽高比3:2。",
+    "promptEn": "Horizontal wildlife photograph of three brown sika deer standing close together on snow in the lower middle of the frame, staggered in depth and partially overlapping one another, all with upright ears and facing the front or slightly sideways. A dark tree trunk on the left and fine bare branches extending diagonally across the top create a natural frame; the deer sit slightly below center, with a large area of soft deep-blue blurred forest as negative space on the right and above. Low warm sunlight from the side and rear illuminates the deer’s coats, heads, and ear edges, producing bright rim light; the snow has gentle undulations, shallow shadows, and scattered small twigs. The foreground snow is softly out of focus with cool blue shadows, the deer are crisp, and the dark blue background is smoothly blurred; warm brown and cool blue form a restrained contrast, with a quiet, alert, cold, understated mood. Aspect ratio 3:2.",
+    "negativePrompt": "额外的主体，重复物体，多余鹿只，畸形或残缺的肢体，错误的身体比例，面部扭曲，文字，标志，水印，过度锐化，过曝，死黑，强烈色偏，杂乱背景，塑料感，低清晰度",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:%D0%A2%D1%80%D0%B8_%D0%BE%D0%BB%D0%B5%D0%BD%D0%B8%D1%86%D1%96_%D0%B2%D0%B7%D0%B8%D0%BC%D0%BA%D1%83.jpg",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "creditLine": "Byrdyak · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-109132197": {
+    "artistStatement": "Male Australasian shoveler (Spatula rhynchotis), Goulds Lagoon Wildlife Sanctuary, Tasmania",
+    "localizedDescription": "雄性澳亚宽嘴鸭（Spatula rhynchotis），塔斯马尼亚古尔德斯泻湖野生动物保护区。",
+    "imageAnalysis": "画面以一只侧身游动的雄性澳亚宽嘴鸭为核心，鸟身位于中部偏下，长而扁阔的深色嘴朝左延伸，头部与眼周保持在右侧羽体结构的视觉重心。低机位使水面横线贴近身体，形成稳定的水平结构；上方大面积蓝灰色虚化水面作为负空间，为鸟的朝向留出余地。焦点准确落在眼睛和头部，黄色虹膜、灰褐细斑、栗褐色鳞状羽纹与蓝绿色翼斑层次分明，背部深色羽片压出清晰轮廓。前景水面柔和失焦，鸟体下方有低对比度倒影，前后景虚化将主体从环境中分离。光线均匀柔和，色彩以蓝灰、褐黄和暗黑为主，明暗过渡克制，整体完成度干净自然。",
+    "promptZh": "一只雄性澳亚宽嘴鸭在平静水面上侧身向左游动，身体位于画面中部偏下，头和长而扁阔的黑色嘴清晰可见，黄色虹膜醒目，头部灰褐色带细密斑点，颈部与胸部有栗褐色鳞状羽纹，背部深色羽片整齐，翼侧有一小块蓝绿色光泽斑，尾部附近有白色羽块。低视角接近水面，主体横向展开，水面上下的蓝灰色与暖黄褐色呈柔和模糊层次，鸟体下方有淡淡的垂直倒影；上方留出大面积虚化水面负空间，前景亦柔焦。柔光均匀照亮羽毛，褐色羽纹与蓝绿翼斑清楚，浅景深，鸟类野生动物摄影，自然写实，细节清晰而不锐化过度，横构图，画面宽高比3:2。",
+    "promptEn": "A male Australasian shoveler swimming side-on to the left on calm water, positioned slightly below the center of the frame. The head and long broad black bill are clearly visible, with a bright yellow iris; the head is gray-brown with fine speckling, the neck and breast have chestnut scalloped feather patterns, the back shows neat dark feathers, a small iridescent blue-green wing patch, and a white patch near the tail. Low eye-level viewpoint close to the water, horizontal body arrangement, softly blurred blue-gray and warm yellow-brown water above and below, a faint vertical reflection beneath the bird. Large negative space of out-of-focus water above, softly blurred foreground. Even soft light on the feathers, clear brown plumage and blue-green wing patch, shallow depth of field, wildlife bird photography, natural realistic look, crisp detail without oversharpening, horizontal composition, 3:2 aspect ratio.",
+    "negativePrompt": "额外主体，重复鸟类，多余肢体，畸形喙或眼睛，羽毛结构错误，错误文字，水印，标志，过度锐化，过度饱和，生硬边缘，明显噪点，不自然倒影",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Australasian_Shoveler_-_Goulds_Lagoon_Wildlife_Sanctuary.jpg",
+      "licenseName": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "creditLine": "JJ Harrison · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-113691169": {
+    "artistStatement": "Great egret (Ardea alba egretta) with a California vole (Microtus californicus) in its beak at the Sacramento National Wildlife Refuge south of Willows, California",
+    "localizedDescription": "在加利福尼亚州威洛斯以南的萨克拉门托国家野生动物保护区，一只大白鹭（Ardea alba egretta）嘴里叼着一只加州田鼠（Microtus californicus）。",
+    "imageAnalysis": "方形画幅中，一只大白鹭占据左侧与中轴，修长颈部向右上弯曲，橙黄长喙夹住一只深灰褐色、垂在喙下的田鼠，形成清晰的捕食瞬间。鸟身与双腿斜落左下，头喙与猎物伸向右上，对角线构成主要视觉动线，重心落在白色躯干；喙尖附近留出的负空间使动作方向可读。前景是密集的鲜绿草叶，中景鸟身与深色猎物形成明暗对比，背景为虚化的褐灰色枯草，色块简洁而不抢主体。柔和侧光在白羽上留下细腻层次，翅背较亮、颈侧与腹部过渡平顺，高光未溢出，动态范围控制良好。主体对焦准确，鸟眼、喙部纹理和猎物毛发清晰，背景虚化适度，裁切紧贴主体但保留双腿与地面关系。",
+    "promptZh": "一只白色大白鹭站在茂密的鲜绿色低矮叶丛中，身体位于画面左侧至中央，白色躯干向左下方倾斜，两条深灰黑色细长腿落在左下草丛里；长颈呈现明显的S形曲线并向右上伸展，头部朝右，黄色带橙色的眼睛、黄色喙基和细长橙黄色尖喙清晰可见，喙尖夹着一只深灰褐近黑色的小型田鼠，田鼠身体垂直悬挂在喙下，带有细小爪足和绒毛质感，形成捕食瞬间。白鹭白色羽毛层次柔和，翅背明亮而腹部略带灰影，背景上半部为虚化的褐灰色枯草杆与枯叶，下半部为密集翠绿植物，背景和前景草叶适度虚化，主体与背景分离清楚。自然柔和侧光，白羽高光受控，深色猎物与白鸟形成强烈明暗对比，整体克制、清晰、安静而具生命张力；方形构图，主体沿左下至右上的对角线展开，右上喙部附近保留一定负空间，细节密度集中在鸟眼、喙、羽毛和猎物毛发；画面宽高比1:1。",
+    "promptEn": "A white great egret stands among dense bright-green low-growing foliage, its body occupying the left to center of the frame and leaning toward the lower left, with two long thin dark gray-black legs descending into the grass. Its long neck curves in a distinct S-shape toward the upper right, the head facing right, showing a clear yellow eye with an orange tint, yellow-based long orange-yellow pointed bill, and the bill gripping a small dark gray-brown almost black vole. The vole hangs vertically beneath the bill with tiny clawed feet and visible soft fur, creating a clear moment of predation. The egret’s white feathers have soft tonal layers, with a bright back and subtle gray shading on the belly. The upper background is out-of-focus brown-gray dried reeds and stalks, while the lower area is filled with dense vivid green plants; foreground and background foliage are gently blurred and separate cleanly from the subject. Natural soft side light, controlled highlights on the white plumage, strong tonal contrast between the white bird and dark prey, restrained, crisp, quiet yet tense wildlife atmosphere; square composition with the main subject following a lower-left to upper-right diagonal, some negative space near the bill at upper right, fine detail concentrated in the eye, bill, feathers, and prey fur; aspect ratio 1:1.",
+    "negativePrompt": "额外主体，重复的白鹭，重复的田鼠，多余肢体，喙部畸形，眼睛异常，羽毛融化或涂抹，猎物形态错误，错误文字，水印，签名，过度锐化，过曝高光，塑料质感，明显合成痕迹",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ardea_alba_with_prey_at_Sacramento_National_Wildlife_Refuge-1670.jpg",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "creditLine": "© Frank Schulenburg · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-11462822": {
+    "artistStatement": "Cyphoma signatum (Fingerprint Cowry – Haiti)",
+    "localizedDescription": "花纹宝螺（海地）",
+    "imageAnalysis": "一枚花纹宝螺附着在斜向延伸的珊瑚枝上，位于画面中下部，壳体呈长椭圆状，黄黑相间的细密纵纹与中央浅色横带构成醒目的图案。珊瑚枝自左下向右上托起主体，形成明确的斜线引导；后方多根虚化的枝干交错，深绿至近黑的空隙构成负空间，使主体轮廓与纹路被清楚分离。光线主要从上方及侧前方照亮壳体与前景珊瑚，形成柔和高光与较深阴影，暖黄、褐橙色在冷暗背景中层次分明。浅景深压缩前后关系，眼部及壳面纹理可辨，边缘略暗、局部带轻微锐化感；静态栖息姿态使画面节奏集中而克制。",
+    "promptZh": "水下微距自然摄影，一枚花纹宝螺，壳体呈长椭圆形，黄黑相间的细密纵向纹路，中央有一条不规则乳白色横带，左端可见小而浅色的头部与眼部，壳体下缘露出深色及黄色边缘组织。宝螺横向停附在画面中下部一根从左下斜向右上的粗糙珊瑚枝上，珊瑚表面为黄褐至橙褐色，布满密集深色小孔与斑点；后方有数根失焦的棕褐、橙褐色珊瑚枝干斜向交错，枝干间是深绿、蓝绿和近黑色水下背景，散布少量细小悬浮颗粒。主体清晰，前景珊瑚清晰，背景虚化明显；上方和侧前方的柔和光线照亮壳体与珊瑚表面，形成亮部与深色阴影，黄黑主体与暖色前景从冷暗背景中分离。浅景深，细节密集，静态栖息姿态，整体冷静、自然、清晰。画面宽高比4:3。",
+    "promptEn": "Underwater macro nature photography of a single fingerprint cowry, long oval shell with dense yellow and black longitudinal stripes and an irregular creamy-white central band, a small pale head and eye visible at the left end, dark and yellow marginal tissue along the lower edge. The cowry rests horizontally in the lower-middle of the frame on a rough coral branch running diagonally from lower left to upper right; the coral is yellow-brown to orange-brown with dense dark pores and speckles. Several out-of-focus brown and orange-brown coral branches cross diagonally behind it, separated by dark green, blue-green, and near-black underwater background with a few tiny suspended particles. Subject and foreground coral are sharply resolved, background strongly blurred; soft light from above and the side-front illuminates the shell and coral, creating highlights and deep shadows and separating the yellow-black subject and warm foreground from the cool dark background. Shallow depth of field, dense detail, still resting pose, calm natural overall mood. Aspect ratio 4:3.",
+    "negativePrompt": "额外主体，重复的动物，多个壳，主体畸形，纹理错乱，颜色失真，主体失焦，过度锐化，塑料质感，错误文字，水印，标志，边框，低清晰度，噪点过多，杂乱悬浮颗粒。",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cyphoma_signatum_(Fingerprint_Cowry_-_Haiti).jpg",
+      "licenseName": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "creditLine": "Nhobgood Nick Hobgood · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-10109666": {
+    "artistStatement": "Saint Basil's Cathedral in Moscow.",
+    "localizedDescription": "莫斯科圣瓦西里主教座堂。",
+    "imageAnalysis": "画面以竖幅正面收束整座教堂，主体居中并几乎占满中下部，最高塔尖向上延伸，将纯黑天空切成宽阔负空间。多座洋葱穹顶由左至右高低错落，蓝白条纹、绿色螺旋与黄绿菱格形成重复节奏，也共同把视线牵向中央塔楼。暖黄灯光自下向上扫亮砖红墙体和白色装饰，冷色穹顶与暖色立面形成鲜明色温对比；天空暗部干净，砖石与檐口纹理清晰。底部雕像、栏杆、广场铺装和零散行人构成前中景，尺度较小，使建筑显得庄严。整体为对称又略带层叠的夜景地标构图，正面视角和人工光造成较强戏剧性，底部人群与牌匾略显零碎。",
+    "promptZh": "竖幅夜景正面拍摄圣瓦西里主教座堂，建筑居中，几乎占满中下部画面，高耸的中央尖塔延伸至上方大片纯黑天空；多座洋葱形穹顶高低错落，包括绿色螺旋穹顶、蓝白竖条穹顶、紫色穹顶、黄绿菱格穹顶和红绿几何纹穹顶，砖红色墙体配白色与浅绿色装饰，轮廓由暖黄色人工灯光勾亮；前景是深灰铺装广场、金属栏杆、树木剪影、浅色说明牌和建筑前方的青铜人物雕像，底部左右有少量深色衣着行人；建筑细节密集，中央对称，冷暖色强烈对比，暗部干净，高饱和夜晚地标摄影风格。画面宽高比为3:4。",
+    "promptEn": "Vertical nighttime frontal photograph of Saint Basil's Cathedral, building centered and filling most of the middle and lower frame, tall central spire reaching into a large expanse of pure black sky; numerous onion domes at staggered heights, including green twisted ribs, blue-and-white stripes, purple, yellow-green diamond lattice, and red-green geometric patterns; brick-red walls with white and pale green ornament, outlined by warm yellow artificial lighting; foreground of dark gray paved plaza, metal railings, tree silhouettes, pale information plaques, and a bronze figure monument in front of the building, with a few dark-clothed pedestrians near the lower left and right; dense architectural detail, central symmetry, strong warm-cool color contrast, clean shadows, saturated night landmark photography style. Aspect ratio 3:4.",
+    "negativePrompt": "额外主体，重复建筑，畸形穹顶，歪斜塔楼，结构错位，错误文字，乱码文字，水印，标志，过度锐化，过曝天空，严重噪点，运动模糊，画面裁切主体，低清晰度",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sant_Vasily_cathedral_in_Moscow.JPG",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "creditLine": "Petar Milošević · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-136126358": {
+    "artistStatement": "The portal of Saint Joseph’s Church on Victoria Street in Singapore, illuminated at night on August 17, 2023",
+    "localizedDescription": "新加坡维多利亚街圣约瑟夫教堂的门廊，在2023年8月17日的夜里被灯光照亮。",
+    "imageAnalysis": "竖幅画面正面框取教堂入口，黑色双扇铁门居中，与上方拱形门廊、雕像壁龛及檐口叠成递进的中轴。门洞内向后退去的拱券形成纵深，铁艺卷草在亮背景前成为密集前景；两侧红色洗墙光包住白色立柱，暖白光照亮雕像和洞内，冷灰墙面与夜空压住外部暗部。星形投光散落右上，使紧绷的对称节奏略有松动。台阶引向门扇，视觉重心落在拱顶与三尊雕像，但局部高光偏亮，顶部被裁切，明暗过渡略显生硬。",
+    "promptZh": "夜间正面拍摄一座教堂入口的竖幅建筑摄影，画面近中轴对称。前景是被照亮的台阶与黑色锻铁围栏，中央两扇黑色铁门关闭，门扇有对称的卷草铁艺和尖头装饰，门后可见明亮的内部门厅、拱券与柱廊。铁门上方是厚重的尖拱形门廊，拱缘和两侧白色立柱、横梁被饱和红色灯光洗亮，墙面转为粉红与冷灰。再上方是浅色哥特式立面：三尊雕像立于中央壁龛，两侧有尖拱窗、重复的哥特式拱廊与小尖塔，檐口和层叠线脚受白色暖光照亮，局部有红色光带；画面顶部建筑被裁切。门洞与柱廊有暖白光，背景天空近黑，右上墙面投下若干白色星形光斑；左侧边缘有暗色树木，围栏下有小片绿植。整体红白冷暖分区明确，暗部较深，建筑细部密集，静态、庄严、正面观看。画面宽高比约9:16。",
+    "promptEn": "Vertical architectural night photograph of a church entrance seen straight from the front, nearly symmetrical around a central axis. In the foreground, illuminated steps lead to a black wrought-iron fence and a closed pair of tall iron gates with symmetrical scrollwork and spearhead details; behind the gates are a brightly lit interior porch, receding pointed arches, and columns. Above the gate is a massive pointed-arch portal whose white columns, beams, and arch moldings are washed in saturated red light, turning the stonework pink, red, and cool gray. Above it rises a pale Gothic facade with three statues in a central shrine, pointed windows, repeated small arcades, and pinnacles; cornices and layered moldings glow in warm white with red light bands, while the top of the building is cropped by the frame. Warm white light fills the inner arches, the sky is nearly black, and several white star-shaped light projections fall on the upper right wall. Dark foliage appears along the left edge, with low green plants beneath the fence. Strong red-and-white cool-warm color separation, deep shadows, dense architectural detail, static and solemn frontal view. Aspect ratio approximately 9:16.",
+    "negativePrompt": "额外主体, 重复物体, 畸形, 扭曲建筑结构, 错误文字, 水印, 标志, 过度锐化, 过度噪点, 强烈光晕, 色彩溢出, 模糊, 低清晰度, 画面倾斜",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Portal_of_Saint_Joseph%E2%80%99s_Church,_Victoria_Street,_at_night_(2023)-L1003741.jpg",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "creditLine": "© Frank Schulenburg · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-144506837": {
+    "artistStatement": "Galah (Eolophus roseicapilla albiceps) female, Mount Pleasant, South Australia",
+    "localizedDescription": "雌性粉红凤头鹦鹉（Eolophus roseicapilla albiceps）正在飞行，拍摄于南澳大利亚州芒特普莱森特。",
+    "imageAnalysis": "一只雌性粉红凤头鹦鹉在画面中部偏右展翼飞行，头喙朝左下方，双翼一高一低形成强烈斜线，尾羽向右下延伸，与身体构成清晰的动势。鸟身横向展开，飞向左侧前方留下充足负空间，视觉重心落在粉红胸腹与深色翼尖之间。背景为均匀虚化的绿褐色林间色块，前中后层次被压缩，主体因此从环境中干净地分离。侧上方自然光勾勒头颈和翼羽边缘，柔和照亮粉红与灰白羽面，阴影仍保有层次，颜色克制、不过曝。注视点靠近眼部，羽片纹理清楚，双翼与尾羽基本完整，焦平面准确，动态瞬间鲜明。",
+    "promptZh": "一只雌性粉红凤头鹦鹉在空中飞行，头喙朝左下方，身体位于画面中部偏右，胸部与腹部呈柔和粉红色，头顶与脸颊偏浅，头颈白色区域带粉灰色调；双翼充分展开，一侧翅膀向左上方扬起，另一侧向右上方高举，白色至浅灰色飞羽层层排列，翼尖和外侧羽片颜色较深，带黑褐色调；尾部向右下方伸出，灰白尾羽末端深黑，腹下可见收拢的深色爪。侧面飞行视角，头部和眼部清晰，羽毛纹理细密，翅膀形成左下至右上的强烈对角动势。背景是大幅虚化的低饱和绿褐色树林色块，没有清晰可辨的枝叶，前后景层次简洁。自然柔和侧光从上方照亮羽毛边缘，粉红胸羽与灰白翼羽明暗层次分明，整体对比温和。横向宽幅构图，主体占画面中部偏右，头部前方保留较大空间，画面宽高比为3:2。",
+    "promptEn": "A female galah cockatoo in flight, head and bill pointing down and to the left, body positioned in the center-right of the frame. Soft rose-pink chest and belly, paler crown and face, white-to-pinkish-gray head and neck; both wings fully spread, one wing raised toward the upper left and the other lifted toward the upper right, with layered white and light-gray flight feathers, darker gray-brown outer feathers and wing tips. The tail extends toward the lower right with pale-gray feathers and black tips, and dark folded claws are visible beneath the body. Side-view flying pose, clear eye and fine feather detail, wings creating a strong diagonal from lower left to upper right. The background is a heavily blurred, low-saturation olive-green and brown woodland with no distinct branches or leaves. Soft natural side light from above illuminates feather edges, with gentle but clear separation between rose-pink breast and gray-white wings; moderate contrast and restrained color. Wide horizontal composition with the bird in the center-right and generous space ahead of the head. Aspect ratio 3:2.",
+    "negativePrompt": "额外主体，重复的鸟，多出的翅膀、腿或爪，畸形成形或残缺羽翼，模糊的眼部，错误文字，水印，标志，边框，过度锐化，过度饱和，明显拼接痕迹，杂乱清晰背景",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Galah_(Eolophus_roseicapilla)_female_in_flight_Mount_Pleasant.jpg",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "creditLine": "Charles J. Sharp · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-145478769": {
+    "artistStatement": "Golden bowl in the form of a bird, set with precious stones; object belonging to the collection of the Munich Residenz.",
+    "localizedDescription": "一件鸟形金罐，镶嵌宝石；属于慕尼黑居留宫收藏。",
+    "imageAnalysis": "器物以黑底静物方式居中呈现，金色鸟形罐立于大圆盘中央，盘与罐构成清晰的上下层次。视角略高，圆盘呈椭圆，边缘向两侧展开，视觉动线由罐身向盘沿扩散。整体近乎对称，但鸟头朝右、环形提梁偏左，打破机械对称。前中景的圆盘以三角与多面宝石装饰形成重复节奏，后景提梁与鸟首轮廓干净地脱离黑底。光从上方及斜前方照来，金属浮雕高光密集，宝石呈冷灰反光，与暖金主体形成冷暖对比；局部高光偏强。画面裁切紧贴器物，主体完整，细节清晰，适合近距观看工艺层级。",
+    "promptZh": "纯黑背景中央放置一件古代鸟形金色金属罐，罐身圆鼓，表面密布浮雕卷草、花朵与几何纹，镶嵌多枚切割宝石；右侧为带冠的鸟首，张开的钩喙、圆眼与颈部鳞羽清晰；左侧是向上弯成环形的提梁，罐口有珠粒边饰。鸟罐以短柱及环形支座立于一只大型圆形金盘中央，圆盘略呈椭圆透视，盘内密布花叶浮雕，沿盘缘和外圈镶嵌三角形、多边形及圆形宝石，其中部分宝石为冷灰白色，中央有深色圆形宝石。画面略俯视，器物完整入镜，上罐下盘形成稳定对称层次，鸟首朝右、提梁偏左，金色高光与蓝灰宝石反光交织，黑底无纹理，边缘清晰，细节繁复，金属质感强烈，博物馆静物摄影气质。画面宽高比 4:3。",
+    "promptEn": "Centered against a pure black background, an ornate antique bird-shaped golden metal vessel with a rounded body covered in dense floral, scrolling, and geometric reliefs and inset with many cut gemstones; on the right, a crested bird head with an open hooked beak, round eye, and scaled feathers along the neck; on the left, a tall loop handle curving upward, with a beaded rim around the vessel opening. The bird vessel stands via a short stem and circular support at the center of a large round golden tray seen slightly in perspective as an ellipse, filled with floral reliefs and rimmed with triangular, polygonal, and round gemstones, including cool gray-white stones and a dark circular stone near the center. Slightly elevated view, the entire object visible, stable layered symmetry with vessel above tray, bird head to the right and handle left, warm gold highlights contrasting with blue-gray gem reflections, clean sharp edges, highly intricate craftsmanship, strong metallic texture, museum still-life photography mood. Aspect ratio 4:3.",
+    "negativePrompt": "额外主体，重复器物，多余宝石，畸形鸟首，错位提梁，断裂结构，边缘锯齿，模糊失焦，过曝高光，死黑暗部，错误文字，水印，标志，杂乱背景，过度锐化，低清晰度，卡通化，插画质感",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Golden_bowl_in_the_form_of_the_bird_with_precious_stones_from_Munich_Project.jpg",
+      "licenseName": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "creditLine": "Wilfredo Rodríguez (Wilfredor) · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-14789249": {
+    "artistStatement": "Northeast side of Teide, Tenerife, Spain, as seen from the crater boundary near the visitor center. Panorama from 20 single images",
+    "localizedDescription": "从西班牙特内里费岛游客中心附近的火山口边缘向北东方向眺望泰德峰的全景，由20张单幅照片拼接而成。",
+    "imageAnalysis": "这是一幅横向全景山地照片，泰德峰锥形主体居中偏右，峰顶接近画面上方，山体两翼向两侧舒展。下方暗褐与灰绿色火山荒地构成前景，低矮山脊横向铺陈，把视线托向雪线；山体在前景之后，天空成为大面积负空间。蓝色天空纯净，峰顶及右坡覆雪，雪纹沿冲沟呈放射状和条带状下行，与深色岩面形成明暗对照。光线自画面左上方照射，使左侧山脊较暗、右坡雪线更醒目；整体对比略强，暗部细节偏沉，但山体轮廓与雪纹仍清晰。全景裁切强化横向延展，节奏由前景粗糙纹理过渡到山体细密放射纹，属于完成度较高的地貌记录。",
+    "promptZh": "横向超宽全景自然风景，中央偏右是一座高大的圆锥形火山峰，峰顶覆有白雪，山体从顶部向两侧展开，深灰褐色岩石与白色积雪沿沟槽形成放射状、条带状纹理；左侧较低的山脊呈浅褐与土黄色，局部残雪。前景是暗褐色、灰绿色低矮灌木与粗糙火山岩地貌，横向起伏，右侧有一片偏红褐的裸露坡地。背景为纯净的蓝色晴空，占画面上部大面积负空间，左上方有直射阳光，雪山受光面明亮，左侧与前景暗部较沉，雪纹、岩石与地表纹理清晰，整体简洁、开阔、纪实感强，超宽横幅，画面宽高比约为3.1:1。",
+    "promptEn": "Ultra-wide panoramic natural landscape, a tall conical volcanic peak centered slightly to the right, snow covering the summit and upper slopes, dark gray-brown rock and white snow forming radial and streaked patterns down the gullies; lower ridges on the left in pale brown and ocher with scattered patches of snow. In the foreground, low dark brown and gray-green shrubs and rough volcanic ground stretch across the frame, with a reddish-brown bare slope on the right. A clear blue sky fills the large upper negative space, direct sunlight from the upper left, bright sunlit snow and shadowed foreground, crisp rock and snow textures, clean, expansive, documentary-like, ultra-wide banner, aspect ratio approximately 3.1:1.",
+    "negativePrompt": "额外主体、重复山峰、物体变形、畸形、错误文字、水印、标志、过度锐化、过曝雪面、暗部死黑、拼接线错位、明显色偏、人工合成感、杂乱前景遮挡",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Teide_qtl1.jpg",
+      "licenseName": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "creditLine": "Quartl · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-15009326": {
+    "artistStatement": "A SNCF TGV Duplex trainset is crossing the Cize - Bolozon viaduct over the Ain river. The viaduct is part of the Haut-Bugey line, which was reopened in December 2010 for TGV services between Geneva and Paris.",
+    "localizedDescription": "一列SNCF TGV Duplex列车正驶过艾因河上的锡兹-博洛宗高架桥。该桥属于上比热铁路，这条线路于2010年12月重新开放，用于日内瓦与巴黎之间的TGV列车服务。",
+    "imageAnalysis": "高机位俯瞰中，长列蓝白TGV客车沿石砌高架桥自画面左下斜向右上，成为最明确的主体；连续拱券把列车与河谷串联成节奏。桥面形成强对角线引导视线，列车位于画面中部偏上，画面重心因此落向桥梁结构。前景是浓密树丛与河岸，中景桥墩深入暗蓝河水，右下方倒影延长了垂直关系；远处连绵林木山坡与蓝白天空、积云构成宽阔背景和负空间。侧上方的日光勾出列车车顶、桥面与树冠，石材质地清晰，桥洞内侧较暗；蓝、白、深绿和浅绿层次分明。列车完整入画，桥梁、倒影和远山细节可辨，整体完成度较高，但远景层次略软。",
+    "promptZh": "高机位俯瞰横幅风景摄影：一列蓝白相间的现代高速列车完整地行驶在横跨深蓝色河谷的长石拱高架桥上，列车从画面左下向右上延伸，车身由多节相连客车组成，车顶有受电弓，前方车头朝左下。桥梁由连续高大石砌拱券和厚重桥墩组成，桥面与铁轨沿对角线穿过画面；桥下河水较暗，清晰映出桥墩和拱券倒影。四周是茂密鲜绿的山地森林，远处层叠山丘铺满树林并点缀少量浅色房屋和弯曲道路，画面左侧有沿山坡蜿蜒的小路，桥左端附近可见浅色空地与小型建筑。前景是密集树冠与河岸植被，中景为桥体和列车，背景为广阔山林与蓝天，天空中有蓬松白云。侧上方日光使列车、桥面与树冠明亮，拱洞和河岸形成阴影，蓝、白、浅绿、深绿和灰石色自然统一；细节清晰，真实摄影质感，宽幅构图，铁路与自然地貌形成鲜明关系。画面宽高比为 3:2。",
+    "promptEn": "High-angle aerial landscape photograph in a wide format: one complete modern blue-and-white high-speed train travels across a long stone arch viaduct over a deep blue river valley, extending diagonally from the lower left toward the upper right; the train consists of multiple connected carriages, has roof-mounted pantographs, and its nose points toward the lower left. The bridge has a sequence of tall masonry arches and massive piers, with the deck and railway track cutting diagonally through the frame. Dark river water below clearly reflects the piers and arches. Dense, vivid green forest covers the surrounding mountains and hills, with layered wooded ridges, a few small pale buildings, and winding roads in the distance. A curving road follows a slope on the left, and a pale clearing with small structures sits near the left end of the bridge. Dense treetops and riverbank vegetation occupy the foreground, the train and bridge fill the middle ground, and broad forested slopes and blue sky with soft white clouds form the background. Sunlight from the upper side illuminates the train, bridge deck, and treetops, while the arches and riverbanks fall into shadow; blue, white, light green, deep green, and gray stone tones are naturally balanced. Crisp realistic photographic detail, wide composition, a clear relationship between railway infrastructure and natural terrain. Aspect ratio 3:2.",
+    "negativePrompt": "额外列车或重复车厢，额外主体，畸形结构，缺失桥墩，断裂铁轨，扭曲列车，错误文字，水印，标志牌乱码，过度锐化，过曝死白，强烈HDR，卡通化，插画感，模糊，低分辨率，不自然倒影，杂乱噪点。",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:SNCF_TGV_Duplex_Viaduc_de_Cize_-_Bolozon.jpg",
+      "licenseName": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "creditLine": "Kabelleger / David Gubler (http://www.bahnbilder.ch) · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-178802078": {
+    "artistStatement": "Laurel trees (Ocotea foetens) in the laurel forest “Fanal”, Madeira, Portugal\nFanal is a mystical high plateau area in the northwest of the island of Madeira. It is located in the Laurisilva Forest, an evergreen laurel forest that has been a UNESCO World Heritage Site since 1999.\nFanal is particularly well known for its centuries-old laurel trees with gnarled, moss-covered branches. The frequent fog creates a fairytale-like, almost surreal atmosphere. The trees are part of an ancient ecosystem that covered large parts of southern Europe millions of years ago.\nHistorically, the area was used for agriculture at times, for example as pasture land. Today, Fanal is a nature reserve and a popular destination for hikers and nature photographers. It is considered one of Madeira’s most impressive natural monuments and symbolizes the island’s original, wild landscape.",
+    "localizedDescription": "法纳尔位于马德拉岛西北部，是一片神秘的高原区域，属于自1999年起被列入联合国教科文组织世界遗产的常绿月桂林（Laurisilva）。这里以数百年树龄、虬曲且覆满苔藓的月桂树（Ocotea foetens）闻名。频繁的雾气营造出童话般、近乎超现实的氛围。这些树木是数百万年前曾覆盖南欧大部分地区的古老生态系统的一部分。历史上，该地区曾用于农业，例如作为牧场。如今，法纳尔是自然保护区，也是徒步者和自然摄影师的热门目的地，被视为马德拉岛最令人印象深刻的自然纪念物之一，象征着该岛原始、野性的景观。",
+    "imageAnalysis": "画面以斜向草坡为前景，三棵虬曲的月桂树在中景由左至右错落排布，树干粗瘦、姿态各异，冠部在雾中相互呼应。左侧两棵较小，右侧一棵更高大，疏密与高低形成节奏。草坡向右上方抬升，暗色草丛与土痕构成斜向引导线，把视线从前景带向树根与树冠；上部和远景大面积留白为雾，削弱地平线并保留负空间。漫射冷光使轮廓柔和，近处草地纹理仍可辨，远处树影逐层变淡，冷灰雾气与低饱和草绿形成克制对照。横幅裁切保住三树关系，画面安静、孤立而完整。",
+    "promptZh": "横幅风景照片，大片浓白冷灰雾气占据上半部和远景，近中景是一片从左侧低处向右侧缓升的绿色草坡。草坡上由左至右错落站着三棵高大的古老月桂树：左边一棵树干弯曲、枝杈裸露且树冠较疏，中间一棵较细长、略向右侧倾斜并部分被雾柔化，右边一棵更粗壮高大、树冠浓密并向两侧伸展。三棵树根部附近有小型暗色石块，前景草地可见细密纹理、低矮草丛、少量褐色斑块和零散深色小物。树体呈深灰绿剪影，越远越淡；雾气形成柔和的前后层次，天空与远山几乎被吞没，没有明显太阳直射，整体为低饱和、冷灰与草绿为主的安静神秘气质。横幅构图，宽高比约3:2。",
+    "promptEn": "Horizontal landscape photograph of a dense cold-gray white mist filling the upper half and distant background, with a green grassy slope rising gently from lower left toward the right in the foreground and middle ground. Three tall, ancient laurel trees stand at different depths from left to right: the left tree has a bent trunk, exposed branching limbs, and a looser crown; the middle tree is slimmer, leans slightly to the right, and is partly softened by fog; the right tree is thicker and taller, with a dense crown extending to both sides. Small dark stones sit near the tree bases, while the foreground grass shows fine texture, low tufts, scattered brown patches, and a few dark pieces. The trees read as dark gray-green silhouettes, paler with distance; mist creates soft foreground-to-background layers and swallows the sky and far terrain, with no obvious direct sunlight. The overall palette is low-saturated cool gray and grass green, quiet and mysterious. Horizontal framing, with an approximate 3:2 aspect ratio.",
+    "negativePrompt": "额外主体，重复的树木，畸形树干，扭曲枝杈，错误透视，物体悬浮，草地贴图重复，过曝，过度锐化，过度饱和，过强对比，人工光，文字，水印，标志，边框，明显噪点，景深混乱",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Fanal_(Madeira,_Portugal),_Lorbeerwald_--_2025_--_1532.jpg",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "creditLine": "Dietmar Rabich · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-179029983": {
+    "artistStatement": "Laurel trees (Ocotea foetens) in the laurel forest “Fanal”, Madeira, Portugal\nFanal is a mystical high plateau area in the northwest of the island of Madeira. It is located in the Laurisilva Forest, an evergreen laurel forest that has been a UNESCO World Heritage Site since 1999.\nFanal is particularly well known for its centuries-old laurel trees with gnarled, moss-covered branches. The frequent fog creates a fairytale-like, almost surreal atmosphere. The trees are part of an ancient ecosystem that covered large parts of southern Europe millions of years ago.\nHistorically, the area was used for agriculture at times, for example as pasture land. Today, Fanal is a nature reserve and a popular destination for hikers and nature photographers. It is considered one of Madeira’s most impressive natural monuments and symbolizes the island’s original, wild landscape.",
+    "localizedDescription": "位于葡萄牙马德拉岛法纳尔月桂林中的月桂树（Ocotea foetens）。法纳尔是马德拉岛西北部一片神秘的高原地区，坐落于自1999年起被列为联合国教科文组织世界遗产的常绿月桂森林 Laurisilva Forest 之中。法纳尔尤以树龄数百年、枝干虬曲且覆满苔藓的月桂树著称。频繁的雾气营造出童话般、近乎超现实的氛围。这些树木属于一个古老生态系统的一部分，该生态系统曾于数百万年前覆盖南欧大片地区。历史上，该地区曾一度用于农业，例如作为牧场。如今，法纳尔是一处自然保护区，也是徒步者和自然摄影师喜爱的目的地。它被视为马德拉最令人印象深刻的自然纪念地之一，象征着该岛原始而野性的景观。",
+    "imageAnalysis": "画面以右侧粗壮古树为视觉重心，树干紧贴边缘并被上缘裁切，形成近景体量；一条横斜枝干自右向左伸展，在画面中部弯成弧形，将视线引向左侧雾中的树影。前景草坡由左下向右上抬升，与树根处的苔藓、裸露红褐土形成色彩和质感的对照。中景枝叶疏密交错，远景树干被灰白浓雾逐层淡化，负空间集中在左中部，使古树轮廓更清晰。阴天散射光均匀柔和，没有明确投影，树皮暗部、青苔、地衣与湿润草地的绿色层次仍可辨；雾气亮度略高但未失细节。整体安静，带有缓慢的层进节奏，完成度较高。",
+    "promptZh": "横向自然风景画面，右侧一棵粗壮、扭曲的古月桂树占据近景，树干紧贴画面右缘并被上缘裁切，树根隆起，树皮深褐近黑，覆盖大片苔藓、浅灰白地衣和少量小叶植物；一根粗枝从右向左横斜伸出，在画面中部弯曲下垂又上翘，散出带密集小叶的枝杈。下方前景是起伏的鲜绿色草坡，夹有红褐色裸土和低矮苔藓，草坡由左下向右上抬升并连接树根；中景有多根深色弯曲枝干与绿叶交错，远处树木在灰白浓雾中逐层变淡，左中部留出明亮雾气负空间。阴天散射光，柔和均匀，无硬阴影，深绿、青绿、褐色与灰白雾气构成克制色彩，树皮苔藓细节清晰，前景到远景有层次。整体潮湿、宁静、略带神秘感，横画幅，宽高比3:2。",
+    "promptEn": "A horizontal nature landscape: on the right, a massive, gnarled ancient laurel tree fills the foreground, its trunk cropped by the right and top edges, with a flared root base, dark brown near-black bark, broad moss patches, pale gray-white lichen, and small leafy plants. A thick branch extends diagonally from right to left, curving downward and then upward across the middle of the frame, bearing dense clusters of small leaves. The lower foreground is a rolling bright green grassy slope with exposed reddish-brown soil and low moss, rising from left to right to meet the tree roots. Midground dark twisting branches and green foliage overlap; distant trees fade in layers into thick gray-white fog, leaving a bright misty negative space in the left-center. Overcast diffuse light, soft and even, no hard shadows; restrained deep greens, turquoise-greens, browns, and gray-white mist; crisp bark and moss detail with clear foreground-to-background depth. Damp, quiet, slightly mysterious atmosphere, horizontal framing, aspect ratio 3:2.",
+    "negativePrompt": "额外主体，重复树木，畸形枝干，扭曲断裂的树根，错误文字，水印，签名，过饱和，过度锐化，明显色偏，硬边阴影，塑料质感，低分辨率，模糊细节，雾气过曝成纯白，人工建筑，人物车辆，夜景",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Fanal_(Madeira,_Portugal),_Lorbeerwald_--_2025_--_1546.jpg",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "creditLine": "Dietmar Rabich · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-11068831": {
+    "artistStatement": "Herd of horses on summer mountain pasture in the Pyrenees, near the lake of Estaens (Ibón de Estanés).",
+    "localizedDescription": "埃斯塔尼斯湖附近比利牛斯山夏季高山牧场上的马群。",
+    "imageAnalysis": "马群沿高山草甸向右上方斜向铺开，形成由近及远的纵深；左侧一头单独的小马与密集群体隔开，成为画面情绪的制衡点。弯曲的土路从右下方进入，串联近景、马群与远处山坡，构成明确的引导线。前景草地较空，中间马蹄与土路交错，远景则以裸露岩脊和尖峰收束视线，天空负空间压在群山上。日光从画面左上方照亮马背与草坡，暗部保留在身体下侧及群马间隙，暖褐马色与冷绿、灰岩及蓝天形成清晰层次。整体曝光稳定，广角全景式观看距离使马群规模与地形尺度同时可读。",
+    "promptZh": "横向广角山地风景，蓝天下比利牛斯山式高山草甸，绿色陡坡与灰白色裸岩山峰层层展开；画面中下部横贯一群约数十匹马，以棕褐、红棕、黑色和浅棕色为主，马群沿山坡和土路从左侧中景向右侧远处延伸，彼此有遮挡和远近变化，多数朝右或侧身行进；左侧草地空白处单独站着一匹小马，与马群隔开；右下方一条红褐色土路弯曲进入画面并通向马群。前景是开阔鲜绿草地和零星石块，中景为密集马群与踩踏土路，后景为岩石山脊、尖峰和山谷；晴朗日光从左上方照来，马匹背部和草地明亮，腹部下山坡有短暗影；色彩以冷蓝天、鲜绿草、暖褐色马匹和灰白岩石构成自然对比；群马与山体轮廓清晰，细节密度高但整体克制，呈现夏季高山牧场的开阔现场感。画面宽高比 16:10。",
+    "promptEn": "Wide horizontal mountain landscape under a clear blue sky, a high alpine meadow with steep green slopes and layered gray-white rocky mountain peaks; across the lower middle of the frame stretches a herd of several dozen horses in warm brown, reddish brown, black, and pale tan, moving from the left middle ground toward the right distance along the slope and dirt track, with overlapping bodies and clear near-to-far depth, most facing right or seen from the side; one small solitary horse stands apart on the open grass at left; a reddish-brown dirt path curves in from the lower right and leads toward the herd. The foreground is open bright green grass with scattered stones, the middle ground contains the dense horses and trampled track, and the background rises into rocky ridges, pointed peaks, and a mountain valley; clear sunlight comes from the upper left, highlighting horse backs and grass while casting short dark shadows down the slope; cool blue sky, vivid green grass, warm brown horses, and gray stone create natural color contrast; the herd and mountain contours remain crisp, detail is dense yet restrained, giving an expansive summer alpine pasture atmosphere. Aspect ratio 16:10.",
+    "negativePrompt": "额外主体，重复马匹，肢体畸形，多余马蹄，身体粘连，轮廓异常，错误文字，水印，标志，过度锐化，过曝，色彩过度饱和，模糊主体，低分辨率，脏点噪点",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Chevaux_estive_Pyrenees.jpg",
+      "licenseName": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "creditLine": "Photo: Myrabella / Wikimedia Commons · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-125190333": {
+    "artistStatement": "Chola glacial lake (4600) at the base of the north wall of the Cholatse-Taboche mountain massif (6440) with alluvial fans and glacial moraines under a blanket of clouds. Chola Valley, south of the Great Himalayan Range in Mahalangur Himal, Nepal, Himalayas.",
+    "localizedDescription": "卓拉冰川湖（海拔4600米）位于卓拉策—塔布切山体（海拔6440米）北壁脚下，云层之下可见冲积扇与冰川冰碛。地点为尼泊尔喜马拉雅山脉马哈朗格喜马尔山脉大喜马拉雅山脉南侧的卓拉山谷。",
+    "imageAnalysis": "高位俯视下，青绿色冰川湖横贯中景，将前景荒坡与后方深褐山壁分隔开来。左下方暖棕色碎石坡斜向湖面，半山腰的白灰色冲积锥与冰碛扇呈放射状伸入湖岸，构成由下向上汇聚的视觉引导。画面下方中央的灰褐巨石占据前景，形成稳定重心，并部分遮挡湖面下缘；湖岸线和多条冲积沟共同牵引视线向右侧扇体延展。上方厚云压低山脊，遮住峰顶，与裸露岩壁形成柔和留白；漫射光让岩石纹理、雪线与冰碛颗粒保持层次。青绿湖水、深色岩壁与白色云雪形成冷暖与明暗对比，整体以宽阔横幅呈现高寒地貌的尺度与节奏。",
+    "promptZh": "高位俯拍的横向高山冰川湖景观，画幅宽高比约3:2。中景一片饱和的青绿色湖水从左侧横向延伸至右下，岸线斜向环绕；湖后是深灰褐色陡峭山壁，多条浅灰白色冲积扇与冰碛坡从山壁放射状铺向湖岸，其中中央偏右的大扇形坡体最醒目，右下角有冰碛谷地与融水浅滩。左侧和下方前景是暖棕、土黄色草石荒坡，散布浅色砾石；画面下方中央偏左有一块巨大灰褐色圆钝岩石，局部覆黄绿色地衣，压住前景并部分遮挡湖面下缘。上部厚白灰色云层横贯，遮住山脊与峰顶，零星白色积雪从云下岩缝显露。阴天漫射光，岩石纹理清晰，湖水与深色山体及白色雪云形成冷暖明暗对比，空间层次由前景碎石坡、中景湖泊、后方山壁与云层依次展开，整体冷静、开阔、偏写实的自然风景照片，宽高比3:2。",
+    "promptEn": "A wide horizontal high-angle view of an alpine glacial lake, approximately 3:2 aspect ratio. A vivid turquoise lake stretches across the middle ground from the left toward the lower right, its shoreline curving around steep dark gray-brown mountain walls. Several pale gray-white alluvial fans and moraine slopes radiate from the mountain face down to the lake, with a large fan-shaped slope dominating the center-right and a braided glacial outwash channel at the lower-right edge. The left and lower foreground consists of warm brown and ochre grassy rocky slopes scattered with pale stones; a large rounded gray-brown boulder with patches of yellowish-green lichen sits at the bottom center-left, anchoring the foreground and partially overlapping the lake's lower edge. Thick white-gray cloud bands span the upper portion and obscure the mountain crests and summits, while small patches of white snow appear in the dark rock gullies below the clouds. Soft overcast diffuse light preserves rock texture and tonal detail; the saturated turquoise water contrasts with the dark mountain and white snow and clouds. Clear depth from foreground and middle-ground lake to distant rock wall and clouds, calm open high-altitude atmosphere, realistic natural landscape photograph, 3:2 aspect ratio.",
+    "negativePrompt": "额外山峰或重复湖泊，多余巨石或重复物体，人物、动物、建筑，畸形几何结构，错误文字，水印，标志，边框，过度锐化，过曝，色彩失真，湖面颜色异常，山峰数量错误，扭曲山脊，杂乱噪点",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Chola_Mountain_Lake,_Nepal.jpg",
+      "licenseName": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "creditLine": "© Vyacheslav Argenberg · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-125216708": {
+    "artistStatement": "Ama Dablam Peak (\"Mother's Necklace\", आमा दब्लम, 6,812 metres (22,349 ft)) as seen from Chola Valley. Khumbu Everest Zone. Nepal, Himalayas.",
+    "localizedDescription": "从 Chola 山谷望向阿玛达布朗峰（“母亲的项链”，आमा दब्लम，海拔 6812 米 / 22349 英尺）。尼泊尔喜马拉雅山脉昆布珠峰地区。",
+    "imageAnalysis": "画面以阿玛达布朗峰为绝对主体，尖峭雪顶位于中轴偏上，两侧暗色山坡由下方斜向抬起，形成近似对称的 V 形框景，把视线引向主峰和谷底。前中景的褐色岩坡与谷地压暗底部，中景山脊层层后退，负空间由蓝天与白云构成，云带横向掠过山腰，既柔化轮廓又强化高度。日光自侧上方照亮雪面，阴影偏冷蓝，岩壁呈深褐与灰黑，冷暖、明暗层次分明。构图采用居中稳定而非强烈透视，画面横裁保留两侧山体呼应，主峰边缘与岩脊纹理清晰，整体安静而有纵深。",
+    "promptZh": "横幅山岳风光摄影，画面中央偏上是一座尖锐高耸的雪峰，峰顶与山脊布满白色积雪和清晰岩纹；两侧较暗的褐黑色山坡从画面下方斜向中间汇聚，形成 V 形框景，左右山坡边缘被画幅裁切。山峰后方与两侧延伸出多层连绵雪山，山腰有薄白云带横向掠过，天空为明亮蓝色并散布白色云团。前景是褐色与灰黑色裸露岩坡和深谷，中景山体呈冷灰蓝色阴影，远处雪线层层后退。侧上方日光塑造明亮雪面与冷色阴影，冷暖对比清晰，细节丰富，空气透视带来纵深，整体克制、清冷、安静。画面宽高比 3:2。",
+    "promptEn": "A wide landscape photograph of a sharp, towering snow-covered mountain peak centered slightly above the middle, with white snow, exposed dark rock ridges, and crisp alpine texture. Dark brown-black mountain slopes rise diagonally from the lower left and right edges toward the center, forming a strong V-shaped frame, with both slopes cropped by the image edges. Behind and beside the main peak, multiple overlapping snow-capped ridges recede into the distance; thin white cloud bands drift across the mountain flanks beneath a bright blue sky scattered with white clouds. The foreground consists of bare brown and charcoal rocky slopes and a deep valley, the middle ground sits in cool gray-blue shadow, and distant snow ridges create layered depth. Side light from above illuminates the snow while shadows remain cool, producing clear warm-cool and light-dark contrast, crisp texture, atmospheric perspective, and a restrained, cold, quiet mood. Aspect ratio 3:2.",
+    "negativePrompt": "额外山峰或重复主体，畸形或断裂山脊，错误文字，水印，标志，过度锐化，塑料感，不自然色块，雨雪遮住主体，扭曲透视，噪点过多，边缘光晕，低清晰度",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Himalayas,_Ama_Dablam,_Nepal.jpg",
+      "licenseName": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "creditLine": "© Vyacheslav Argenberg · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-125747465": {
+    "artistStatement": "Mount Everest, the highest mountain in the world. Mount Everest, Nepal, Himalayas.",
+    "localizedDescription": "珠穆朗玛峰，世界最高峰。位于尼泊尔，喜马拉雅山脉。",
+    "imageAnalysis": "画面以珠穆朗玛峰为唯一核心，金字塔形主峰位于中上部，前景雪脊从左下斜向中右，形成明确的视觉引导线，将视线推向峰顶。右侧冰川与岩壁占据较大体量，底部裁切略紧，增强了山体被画框截断的压迫感。深蓝天空形成大面积负空间，衬出岩雪轮廓，薄云在峰侧飘散，增加前后层次。侧向自然光勾勒出山脊与沟壑，雪面偏冷、岩石偏暖，明暗对比清晰，高光保留纹理，整体呈现简洁、冷峻的高山纪实气质。",
+    "promptZh": "珠穆朗玛峰高山雪景摄影，唯一一座占据画面中上部的金字塔形主峰，峰顶及上部裸露深褐色岩石，岩石间覆盖不规则白雪，山体沟壑与雪脊纹理清晰；左下方一条白色雪脊由近及远斜向右上，引向主峰，中景雪坡覆盖大面积白雪与条带状岩层；右侧和右下方是白色冰雪山脊与冰川状陡坡，表面有皱褶、裂隙和灰蓝色阴影。背景是深蓝色晴空，峰顶左侧及右上方有稀疏半透明白色流云，云层不遮挡主峰。横幅构图，山峰偏高，天空为负空间，底部邻近雪坡被画框裁切。侧向自然光照亮山脊，雪面偏冷白，岩石呈深褐灰，阴影带冷蓝色，明暗层次分明，细节清晰，自然纪实摄影质感。画面宽高比为3:2。",
+    "promptEn": "High-altitude landscape photograph of Mount Everest, one single pyramidal main peak positioned in the upper center of the frame, its summit and upper slopes showing exposed dark brown-gray rock with irregular patches and streaks of white snow, sharply defined gullies and ridge textures. In the lower left, a bright white snowy ridge runs diagonally upward toward the right and leads the eye toward the main summit; the midground slopes carry broad snowfields and banded rock layers. On the right and lower right are white glacial ridges and steep snow-covered slopes with folds, crevices, and cool blue-gray shadows. The background is a deep blue clear sky, with sparse translucent white drifting clouds to the left of the summit and across the upper right, not obscuring the peak. Horizontal composition, the peak sits high in the frame, large sky negative space above, foreground snow slopes cropped by the bottom edge. Side natural light illuminates the ridges, cool white snow, dark brown-gray rock, bluish shadows, distinct tonal layering, crisp detail, natural documentary photography look. Aspect ratio 3:2.",
+    "negativePrompt": "额外主体，重复山峰，畸形山体，断裂山脊，错误文字，水印，标志，过度锐化，过度饱和，塑料质感，模糊，低清晰度，噪点，色带，拼接痕迹，不自然的光影，天空颜色溢出",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Everest,_Himalayas.jpg",
+      "licenseName": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "creditLine": "© Vyacheslav Argenberg · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-38576339": {
+    "artistStatement": "Sunrise near Hausdülmen, Dülmen, North Rhine-Westphalia, Germany",
+    "localizedDescription": "德国北莱茵-威斯特法伦州杜尔门附近的豪斯杜尔门日出。",
+    "imageAnalysis": "画面以右侧一株无叶冬树为视觉重心，密集枝杈在暖色天空前形成清晰剪影，树冠向右上方舒展，树干与底部灌丛相连。太阳被薄云压成低处的橙黄亮带，与远处平缓的树线呼应；左侧大面积天空和左下方雪地共同构成负空间。视线由亮带横向延展，再被树干竖向收束，形成冷暖、动静之间的平衡。逆光使枝杈边缘锐利，雪地呈灰蓝调，近景枯草与围栏桩提供尺度。曝光兼顾天空高光与暗部，雪面细节略显压缩，整体层次克制、安静。",
+    "promptZh": "横向冬日风景摄影：右侧一株高大的无叶落叶树剪影，密集细枝向天空张开，树干落在画面右侧偏中，树根处有低矮灌丛、枯草和残雪，右下方可见稀疏围栏桩。左侧和中部大面积橙黄色日落天空，靠近地平线有被低云遮挡的明亮太阳光带与层层薄云；远处平缓的树线横贯地平线，前方是大面积平坦雪地，呈灰蓝和白色，带有轻微阴影与稀疏枯草纹理。低视角平视，树占画面右侧，左侧留出宽阔负空间，地平线位于下部，冷暖对比明显，逆光轮廓清晰，细节克制，安静而有层次。画面宽高比 3:2。",
+    "promptEn": "A horizontal winter landscape photograph: on the right, a tall leafless deciduous tree in dark silhouette, its dense fine branches spreading upward and outward, with the trunk slightly right of center, low shrubs, dry grass, and patches of snow around its base; sparse fence posts are visible at the lower right. A large orange-yellow sunset sky fills the left and center, with a bright band of sun and layered thin clouds near the horizon, partly veiled by low haze and cloud. A low, even tree line stretches across the distant horizon, and a broad flat snowfield occupies the foreground, pale blue-gray and white with subtle shadows and sparse dry-grass texture. Eye-level, low horizon in the lower part of the frame, the tree anchoring the right side and wide negative space on the left, strong warm-cool contrast, crisp backlit silhouette, restrained detail, quiet and layered atmosphere. Aspect ratio 3:2.",
+    "negativePrompt": "额外主体, 重复树木, 畸形枝干, 扭曲树干, 错误文字, 水印, 标识, 过度锐化, 过曝天空, 死黑树影, 塑料质感, 模糊主体, 画面杂乱, 不合理透视, 人工插画感",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:D%C3%BClmen,_Hausd%C3%BClmen,_Sonnenaufgang_--_2015_--_4952.jpg",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "creditLine": "Dietmar Rabich · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-40710041": {
+    "artistStatement": "Strawberry Field in the Dernekamp hamlet, Kirchspiel, Dülmen, North Rhine-Westphalia, Germany",
+    "localizedDescription": "德国北莱茵-威斯特法伦州迪尔门基尔希施皮尔，德尔内坎普小村的草莓田。",
+    "imageAnalysis": "画面以贴近植株的低视角展开，草莓垄从前景斜向右侧远处收束，枯草覆盖的垄间道形成清晰的引导线，把视线带向树列与平直地平线。左侧高大乔木压住重心，其垂落的光束与逆光暖晕横向铺开；中景数株树沿田缘缩小，与远岸树带形成递进节奏。前景宽叶和白色小花细节密集，受低角度侧逆光勾边，叶面明暗层次分明；薄雾让中远景略趋柔和，天空由左侧暖粉金渐变为右侧淡蓝，负空间舒缓。整体色调克制，绿、金黄与草褐自然过渡，曝光控制使逆光区域略亮但远景仍可辨，呈现田野清晨的秩序感。",
+    "promptZh": "横幅广角风景摄影，贴近地面的低视点：大片成熟草莓田，宽大深绿叶片与少量白色小花连成垄状，前景绿色叶丛细节密集，垄间铺满浅褐至灰金色干草，裸露的窄道从右下前景斜向右侧远处收束。田垄占据画面下半部，并向后延伸成整齐重复的横列；左侧中景一棵高大乔木呈深色剪影，树干笔直，树冠浓密，低角度逆光从树后穿透，形成暖黄色光晕和斜向光束，数株较矮的乔木沿地平线向右侧逐渐缩小，远处有连续的树带和薄薄的田间雾气。上半部为开阔天空，左侧近地平线带粉橙暖光与淡云，向右渐变为清透浅蓝；逆光给草莓叶片边缘和垄间干草镶上暖金色高光，阴影为冷深绿，整体明暗层次自然、纹理清晰、气氛安静清新。画面宽高比为3:2。",
+    "promptEn": "Wide-angle horizontal landscape photograph from a very low viewpoint close to the ground: an expansive strawberry field with broad deep-green leaves and small white flowers arranged in long raised rows. Dense leafy plants fill the foreground, while a narrow aisle covered in pale brown and gray-gold straw runs from the lower right foreground and converges toward the distant right. The rows occupy the lower half of the frame and repeat in orderly bands into the distance. A tall, dense-canopied tree stands in the left middle ground as a dark silhouette, its straight trunk backlit by low-angle sunlight that creates a warm golden glow and slanting rays through the foliage. Several smaller trees recede along the horizon toward the right, with a continuous distant tree line and thin field mist. The open upper half of the sky shifts from pink-orange near the left horizon and soft pale clouds to clear light blue on the right. Rim light brightens leaf edges and dry straw, shadows remain cool deep green, with natural tonal gradation, crisp foreground texture, calm fresh atmosphere. Aspect ratio 3:2.",
+    "negativePrompt": "额外主体, 重复物体, 畸形植物, 错误文字, 水印, 过度锐化, 过度饱和, 塑料感, 模糊主体, 杂乱光斑, 明显拼接痕迹",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:D%C3%BClmen,_Kirchspiel,_Erdbeerfeld_--_2015_--_6492-6.jpg",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "creditLine": "Dietmar Rabich · 已缩放与转换为 WebP"
+    }
+  },
+  "commons-42069123": {
+    "artistStatement": "Straw bales in a field in the Dernekamp hamlet, Kirchspiel, Dülmen, North Rhine-Westphalia, Germany",
+    "localizedDescription": "德国北莱茵-威斯特法伦州迪尔门市基希施皮尔村德尔内坎普小村的田野中的草捆。",
+    "imageAnalysis": "低机位贴近收割后的田茬拍摄，画面重心落在居中偏右的大草捆上。圆形端面正对观者，层层盘旋的秸秆形成向内收拢的纹理；筒身向右后方延伸，侧面的背光使体量更显厚重。前景枯茬占据下部并逐渐虚化，将视线引向主体；左侧及远处较小草捆与深绿树带构成陪衬，天空大块负空间稳定了构图。斜侧暖光擦亮草捆边缘，金色与天空冷蓝形成清晰色温对比，暗部仍保留层次。纤维细节清楚，景深控制得当，地平线平稳，整体克制而富有收获季的质感。",
+    "promptZh": "横向田野摄影，低机位贴近地面，画面前景是虚化的金色收割田茬；主体为居中偏右的大型圆草捆，圆形秸秆端面朝向左前方、右侧筒身向画面右后方延伸，暖金色光线勾出草纤维和边缘，筒身侧面较暗且呈橄榄金与灰绿色；左侧中景有一枚较小的圆草捆，远处地平线附近散布更小的草捆，后方是低矮深绿色树带；大面积浅蓝天空占据上半部并带有淡薄白云，暖金色田野与冷蓝天空形成对比，地平线平稳，主体纹理清晰而前景柔和，写实自然光，细节丰富，整体安静开阔，画面宽高比 3:2。",
+    "promptEn": "Horizontal rural field photograph, low ground-level viewpoint, blurred golden cut straw stubble in the foreground; the main subject is a large round straw bale positioned slightly right of center, its circular coiled straw end facing toward the left front and its cylindrical body extending back to the right, warm golden light highlighting the fibers and rim while the side is darker in olive gold and gray-green; a smaller round bale sits in the left middle distance, with a few even smaller bales scattered near the horizon and a low dark-green tree line behind them; a broad pale blue sky with faint wispy white clouds fills the upper half, creating contrast between warm golden field tones and cool blue sky, level horizon, crisp texture on the main bale and soft foreground, realistic natural light, richly detailed, quiet and open atmosphere, aspect ratio 3:2.",
+    "negativePrompt": "额外主体，重复草捆，畸形圆形，变形秸秆，错误文字，水印，标志，过度锐化，过度饱和，塑料质感，噪点，色带，模糊主体，裁切异常，画面倾斜，杂乱背景，不自然的光影",
+    "attribution": {
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:D%C3%BClmen,_Dernekamp,_Strohballen_--_2015_--_7838.jpg",
+      "licenseName": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "creditLine": "Dietmar Rabich · 已缩放与转换为 WebP"
+    }
+  }
+}

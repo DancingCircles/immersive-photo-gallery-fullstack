@@ -2,11 +2,11 @@ import { ContentError } from '../../application/errors/content-error.ts';
 import type { ContentRepository, CursorPage, ListWorksInput } from '../../application/ports/content-repository.ts';
 import type { DailyEdit } from '../../domain/daily-edit/daily-edit.ts';
 import type { WorkDetail, WorkSummary } from '../../domain/work/work.ts';
-import { dailyFixtureWorkIDs, fixtureSearchTags, workFixtures } from './fixtures.ts';
+import { dailyFixtureWorkIDs, fixtureSearchTags, loadDetail, loadDetails, workFixtures } from './fixtures.ts';
 
 const MAX_LIMIT = 60;
 
-export function summary(work: WorkDetail): WorkSummary {
+export function summary(work: WorkSummary): WorkSummary {
   const { id, title, photographerName, publishedAt, category, thumbnail } = work;
   return { id, title, photographerName, publishedAt, category, thumbnail };
 }
@@ -26,7 +26,7 @@ function offsetFromCursor(cursor: string | undefined) {
   return offset;
 }
 
-function matches(work: WorkDetail, term: string) {
+function matches(work: (typeof workFixtures)[number], term: string, extra?: Partial<WorkDetail>) {
   if (!term) return true;
   return [
     work.title,
@@ -34,14 +34,14 @@ function matches(work: WorkDetail, term: string) {
     work.category,
     work.publishedAt,
     ... (fixtureSearchTags[work.id] ?? []),
-    work.artistStatement,
     work.localizedTitle,
-    work.localizedDescription,
-    work.promptZh,
-    work.promptEn,
-    work.imageAnalysis,
-    work.attribution.creditLine,
-    work.attribution.licenseName,
+    extra?.artistStatement,
+    extra?.localizedDescription,
+    extra?.promptZh,
+    extra?.promptEn,
+    extra?.imageAnalysis,
+    extra?.attribution?.creditLine,
+    extra?.attribution?.licenseName,
   ].some((value) => value?.toLocaleLowerCase().includes(term));
 }
 
@@ -50,7 +50,8 @@ export const localContentRepository: ContentRepository = {
     const offset = offsetFromCursor(input.cursor);
     const limit = normalizeLimit(input.limit);
     const term = input.query?.trim().toLocaleLowerCase() ?? '';
-    const filtered = workFixtures.filter((work) => matches(work, term));
+    const details = term ? await loadDetails() : undefined;
+    const filtered = workFixtures.filter((work) => matches(work, term, details?.[work.id]));
     if (input.cursor !== undefined && offset >= filtered.length) {
       throw new ContentError('INVALID_CURSOR', 'Invalid cursor', { status: 400 });
     }
@@ -63,7 +64,7 @@ export const localContentRepository: ContentRepository = {
   async getWork(id: string): Promise<WorkDetail> {
     const work = workFixtures.find((item) => item.id === id);
     if (!work) throw new ContentError('WORK_NOT_FOUND', 'Work not found', { status: 404 });
-    return work;
+    return loadDetail(work);
   },
 
   async getDailyEdit(date: string): Promise<DailyEdit> {

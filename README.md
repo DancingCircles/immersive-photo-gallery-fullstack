@@ -4,9 +4,9 @@
 
 从每日精选中打开一张照片，或在 Three.js 作品墙上拖动浏览。点开作品，可以查看摄影师、原始出处和授权信息，也可以阅读 AI 对构图、光线与色彩的解读。
 
-<a href="https://dancingcircles.github.io/immersive-photo-gallery-fullstack/works/work-ece66b30-a867-4c5a-a36a-262260b44272/"><img src="frontend/public/art/demo/17.webp" width="32%" alt="晨雾中的迪尔门野马"></a> <a href="https://dancingcircles.github.io/immersive-photo-gallery-fullstack/works/work-2d3b78b1-afb9-48f9-8a97-a036514b30c2/"><img src="frontend/public/art/demo/08.webp" width="32%" alt="喀拉拉邦的猛禽"></a> <a href="https://dancingcircles.github.io/immersive-photo-gallery-fullstack/works/work-a746ba31-e147-4080-b554-ad86eb6ea9bf/"><img src="frontend/public/art/demo/16.webp" width="32%" alt="瑞士野生红鹿"></a>
+<a href="https://dancingcircles.github.io/immersive-photo-gallery-fullstack/works/commons-124751480/"><img src="frontend/public/art/commons/commons-124751480-thumb.webp" width="32%" alt="尼泊尔戈基奥里峰顶与戈基奥湖"></a> <a href="https://dancingcircles.github.io/immersive-photo-gallery-fullstack/works/commons-15009326/"><img src="frontend/public/art/commons/commons-15009326-thumb.webp" width="32%" alt="SNCF TGV Duplex 列车驶过锡兹-博洛宗高架桥"></a> <a href="https://dancingcircles.github.io/immersive-photo-gallery-fullstack/works/commons-141842609/"><img src="frontend/public/art/commons/commons-141842609-thumb.webp" width="32%" alt="老挝百细色东河日落倒影与停泊船只"></a>
 
-上图从左到右为 [Dietmar Rabich](https://commons.wikimedia.org/wiki/File:D%C3%BClmen,_Merfeld,_D%C3%BClmener_Wildpferde_in_der_Wildbahn_--_2016_--_4201.jpg)、[Priyaariyani1982](https://commons.wikimedia.org/wiki/File:Wildlife-photography-in-kerala.jpg)、[Giles Laurent](https://commons.wikimedia.org/wiki/File:014_Wild_Red_Deer_Switzerland_Photo_by_Giles_Laurent.jpg) 的作品。预览图缩放并转为 WebP，遵循 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。点击照片可打开对应的作品详情。
+上图从左到右为 [Vyacheslav Argenberg](<https://commons.wikimedia.org/wiki/File:Gokyo_Ri_summit,_Gokyo_Lake,_Nepal,_Himalayas.jpg>)（[CC BY 4.0](<https://creativecommons.org/licenses/by/4.0>)）、[Kabelleger / David Gubler (http://www.bahnbilder.ch)](<https://commons.wikimedia.org/wiki/File:SNCF_TGV_Duplex_Viaduc_de_Cize_-_Bolozon.jpg>)（[CC BY-SA 3.0](<https://creativecommons.org/licenses/by-sa/3.0>)）、[Basile Morin](<https://commons.wikimedia.org/wiki/File:Water_reflection_of_sunset_with_gray_and_orange_clouds_and_boats_moored_to_the_bank_in_Pakse_Laos.jpg>)（[CC BY-SA 4.0](<https://creativecommons.org/licenses/by-sa/4.0>)） 的作品。预览图已缩放并转换为 WebP，点击图片可查看详情和来源。
 
 ## 逛画廊
 
@@ -26,7 +26,7 @@ npm ci
 npm run dev
 ```
 
-打开 [本地首页](http://localhost:3000/) 或 [作品墙](http://localhost:3000/gallery)。默认读取仓库自带的 [20 件作品](frontend/infrastructure/local/fixtures.ts)，无需数据库或 API 密钥。
+打开 [本地首页](http://localhost:3000/) 或 [作品墙](http://localhost:3000/gallery)。默认读取仓库自带的 [30 件作品](shared/catalog/index.json)，无需数据库或 API 密钥。
 
 ### 启动内容服务
 
@@ -49,10 +49,10 @@ pwsh -File scripts/smoke.ps1
 | [内容接口文档](frontend/docs/api/content-api.md) | 前后端约定的请求路径、字段和响应格式 |
 | [Pages 工作流](.github/workflows/deploy-github-pages.yml) | 从前端目录构建并发布静态演示 |
 
-**线上演示**使用固定的作品快照。推送到 `main` 的改动涉及 `frontend/` 或 Pages 工作流时，GitHub Actions 会重新发布。只改后端不会触发画廊构建。
+**线上演示**使用固定的作品快照。推送到 `main` 的改动涉及 `frontend/`、`shared/catalog/` 或 Pages 工作流时，GitHub Actions 会重新发布。只改后端不会触发画廊构建。
 
 **实时内容**需要独立部署 Go API 和后台任务。后端可按关键词、标签和图像解读检索作品，也支持可选的多模态向量检索。配置方法见[后端说明](backend/README.md)。请将密钥和数据库连接信息保存在部署环境中。
 
 ## 授权与署名
 
-前端代码和文档使用 [MIT 许可证](frontend/LICENSE)。摄影作品、音乐及第三方资源各有授权条件，详见[作品来源记录](frontend/infrastructure/local/fixtures.ts)和[第三方声明](frontend/THIRD_PARTY_NOTICES.md)。
+前端代码和文档使用 [MIT 许可证](frontend/LICENSE)。摄影作品、音乐及第三方资源各有授权条件，详见[作品来源记录](shared/catalog/details.json)和[第三方声明](frontend/THIRD_PARTY_NOTICES.md)。

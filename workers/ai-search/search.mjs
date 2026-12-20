@@ -1,10 +1,11 @@
-import { fixtureSearchTags, workFixtures } from '../../frontend/infrastructure/local/fixtures.ts';
+import workFixtures from '../../shared/catalog/index.json' with { type: 'json' };
+import detailsById from '../../shared/catalog/details.json' with { type: 'json' };
 
 const catalog = workFixtures.map((work, i) => ({
   n: i + 1,
   title: (work.localizedTitle || work.title).slice(0, 80),
   author: work.photographerName,
-  tags: fixtureSearchTags[work.id] || [work.category],
+  tags: work.tags || [work.category],
   size: [work.image.width, work.image.height],
 }));
 
@@ -33,18 +34,59 @@ async function ask(key, instructions, data, reserve, send) {
   return result;
 }
 
+// Limit the first model call to facets when the gallery grows past one page.
+export function buildFacets(rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    const [w, h] = row.size;
+    const shape = w === h ? '方幅' : w > h ? '横幅' : '竖幅';
+    for (const label of new Set([...row.tags, shape, row.author])) {
+      if (!label) continue;
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label).push(row.n);
+    }
+  }
+  return Array.from(groups, ([label, ids], i) => ({ n: i + 1, label, ids }));
+}
+
+const facets = buildFacets(catalog);
+
+export function shortlist(rows, groups, selected, query) {
+  const votes = new Map();
+  for (const n of new Set(selected)) {
+    for (const id of groups[n - 1]?.ids ?? []) votes.set(id, (votes.get(id) ?? 0) + 1);
+  }
+  const term = query.toLowerCase();
+  for (const row of rows) {
+    if (row.title.toLowerCase().includes(term) || row.author.toLowerCase().includes(term)) {
+      votes.set(row.n, (votes.get(row.n) ?? 0) + 2);
+    }
+  }
+  return [...votes.keys()].sort((a,b) => votes.get(b) - votes.get(a) || a - b).slice(0,12);
+}
+
 export async function search(query, key, reserve, send = fetch) {
-  const first = await ask(key,
-    '从作品简表按相关度选最多12个编号，考虑主体、排除条件、意境和用途。' +
-    '若涉及构图、情绪或不确定的细节，宽选候选并设 refine 为 true，否则直接返回。' +
-    '格式 {"ids":[1,2],"refine":true}，没有匹配则 ids 为空。',
-    { query, catalog }, reserve, send);
-  let nums = [...new Set(first.ids)].filter(n => n >= 1 && n <= catalog.length).slice(0, 12);
-  if (first.ids.length && !nums.length) throw new Error('unknown selections');
-  if (nums.length && first.refine === true) {
+  let nums;
+  let refine = true;
+  if (catalog.length > 48) {
+    const plan = await ask(key,
+      '根据检索需求，从下列分类、作者、画幅和标签选择最有区分度的正向线索，优先主体，排除用户不要的元素。选择最多8个标签编号，格式 {"ids":[1,2]}。',
+      { query, facets: facets.map(({n,label}) => [n,label]) }, reserve, send);
+    nums = shortlist(catalog, facets, plan.ids.slice(0,8), query);
+  } else {
+    const first = await ask(key,
+      '从作品简表按相关度选最多12个编号，考虑主体、排除条件、意境和用途。' +
+      '若涉及构图、情绪或不确定的细节，宽选候选并设 refine 为 true，否则直接返回。' +
+      '格式 {"ids":[1,2],"refine":true}，没有匹配则 ids 为空。',
+      { query, catalog }, reserve, send);
+    nums = [...new Set(first.ids)].filter(n => n >= 1 && n <= catalog.length).slice(0, 12);
+    if (first.ids.length && !nums.length) throw new Error('unknown selections');
+    refine = first.refine === true;
+  }
+  if (nums.length && refine) {
     const details = nums.map(n => ({
       ...catalog[n - 1],
-      description: workFixtures[n - 1].imageAnalysis?.slice(0, 400),
+      description: detailsById[workFixtures[n - 1].id].imageAnalysis?.slice(0, 400),
     }));
     const next = await ask(key,
       '根据候选作品的图像解读，核对需求和排除条件，按匹配度降序仅返回候选编号。' +
@@ -83,7 +125,7 @@ export class Service {
     this.key = key;
     this.send = send;
     init(sql);
-    this.version = digest(JSON.stringify([catalog, workFixtures.map(w => [w.id, w.imageAnalysis])]));
+    this.version = digest(JSON.stringify(["facets-v1", catalog, workFixtures.map(w => [w.id, detailsById[w.id].imageAnalysis])]));
   }
 
   async run(query, ip) {

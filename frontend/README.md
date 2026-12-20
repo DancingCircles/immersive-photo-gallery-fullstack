@@ -89,10 +89,10 @@ npm run format
 
 前端内容层与展示层通过仓储接口解耦，包含两种内容模式：
 
-- `local`：从 `infrastructure/local/fixtures.ts` 读取本地快照，适合开发、开源协作和静态演示。
+- `local`：从 `../shared/catalog/index.json` 和 `../shared/catalog/details.json` 读取本地快照，适合开发、开源协作和静态演示。
 - `http`：通过同源 `/api/content/*` 路由接入实时内容服务，适合正式环境。
 
-本地模式的图片位于 `public/art/demo/`。如需切换到实时后端，请复制 `.env.example` 为 `.env` 并配置：
+本地模式的图片位于 `public/art/commons/`。如需切换到实时后端，请复制 `.env.example` 为 `.env` 并配置：
 
 ```dotenv
 CONTENT_SOURCE=http
@@ -106,7 +106,7 @@ CONTENT_API_TIMEOUT_MS=8000
 
 ## GitHub Pages 部署
 
-仓库包含 [`Deploy GitHub Pages`](../.github/workflows/deploy-github-pages.yml) 工作流。推送到 `main` 的改动涉及 `frontend/` 或该工作流时，GitHub Actions 会使用 `local` 内容模式构建静态前端并发布；该流程不需要后端服务、数据库或部署密钥。
+仓库包含 [`Deploy GitHub Pages`](../.github/workflows/deploy-github-pages.yml) 工作流。推送到 `main` 的改动涉及 `frontend/`、`shared/catalog/` 或该工作流时，GitHub Actions 会使用 `local` 内容模式构建静态前端并发布；该流程不需要后端服务、数据库或部署密钥。
 
 GitHub Pages 版本只用于公开展示当前快照。正式环境仍可使用 `http` 内容模式接入独立部署的后端，两种模式互不影响。
 
@@ -119,7 +119,7 @@ application/                 # 查询用例、仓储端口与错误响应
 infrastructure/              # local/http 内容适配器
 features/                    # 首页、画廊、作品详情功能
 shared/                      # 公共路径与展示工具
-public/art/demo/             # 离线展示图片
+public/art/commons/             # 离线展示图片
 public/audio/                # 背景音乐
 docs/api/                    # 前后端内容接口契约
 ../.github/workflows/        # GitHub Pages 部署工作流
@@ -129,8 +129,8 @@ docs/api/                    # 前后端内容接口契约
 
 本地展示内容需要同时更新：
 
-1. 在 `infrastructure/local/fixtures.ts` 中添加或修改作品数据。
-2. 在 `public/art/demo/` 中添加对应图片资源。
+1. 在 `../shared/catalog/index.json` 和 `../shared/catalog/details.json` 中添加或修改作品数据。
+2. 在 `public/art/commons/` 中添加对应图片资源。
 3. 为每件作品填写作者、标题、发布日期、分类、来源和许可证信息。
 4. 确认图片和音频拥有展示及再分发权限。
 5. 运行测试、Lint、类型检查和构建。
@@ -160,7 +160,7 @@ docs/api/                    # 前后端内容接口契约
 ## 素材与许可证
 
 - 前端源代码与文档以 [MIT License](LICENSE) 发布。
-- 摄影作品的作者、来源和许可证保存在 `infrastructure/local/fixtures.ts`，并会在作品详情中显示。
+- 摄影作品的作者、来源和许可证保存在 `../shared/catalog/index.json` 和 `../shared/catalog/details.json`，并会在作品详情中显示。
 - 第三方木琴代码、模型和音频声明见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
 - `public/audio/memories-in-soft-light.mp3` 为项目随附 BGM，重新发布或用于其他项目时，请确认其再分发授权。
 - MIT License 不自动授予摄影作品、BGM 或第三方资源的使用权；新增素材前请确认拥有展示和再分发权限。

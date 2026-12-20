@@ -2,7 +2,7 @@
 
 The gallery searches the local snapshot while typing. Press Enter to submit a single query to the Worker. The public endpoint accepts POST /search with a JSON query string field. It returns ranked public work IDs. Failure or throttling leaves local search available.
 
-The Worker imports the same fixtures as Pages. Redeploy it when the snapshot changes. First pass sends a compact catalogue. A second pass can inspect descriptions of up to 12 candidates. No image bytes or Go services are required.
+Pages and the Worker read shared/catalog directly. Beyond 48 entries the first call sees only distinct tags, orientations and photographers. The Worker matches those facets locally and reads up to 12 descriptions. Redeploy it when the snapshot changes. First pass sends a compact catalogue. A second pass can inspect descriptions of up to 12 candidates. No image bytes or Go services are required.
 
 Use Node 24 and Wrangler 4 from this directory. Run `node --test search.test.mjs` and `wrangler deploy --dry-run` before deployment. Configure DEEPSEEK_API_KEY with Wrangler secrets only. Set the GitHub Actions variable GALLERY_SEARCH_URL to the deployed HTTPS URL including /search. Pages requires a rebuild if that URL changes.
 
