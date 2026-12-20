@@ -2,7 +2,7 @@
 
 一个以摄影作品为核心的沉浸式前端画廊，包含编辑式推荐首页、可交互的 Three.js WebGL 作品墙和独立作品详情页。
 
-项目重点放在视觉呈现、交互性能和内容层解耦：默认使用仓库内的本地快照运行，也可以在正式环境通过同源内容接口接入私有后端。后端服务、数据库和运营数据不包含在本仓库中。
+项目重点放在视觉呈现、交互性能和内容层解耦：默认使用仓库内的本地快照运行，也可以在正式环境通过同源内容接口接入[同仓库的 Go 后端](../backend/README.md)。线上演示见[每日精选](https://dancingcircles.github.io/immersive-photo-gallery-fullstack/)和 [WebGL 画廊](https://dancingcircles.github.io/immersive-photo-gallery-fullstack/gallery/)。
 
 ## 功能概览
 
@@ -46,8 +46,10 @@
 
 ### 安装与启动
 
+以下命令均在仓库的 `frontend/` 目录执行。
+
 ```sh
-npm install
+npm ci
 npm run dev
 ```
 
@@ -88,7 +90,7 @@ npm run format
 前端内容层与展示层通过仓储接口解耦，包含两种内容模式：
 
 - `local`：从 `infrastructure/local/fixtures.ts` 读取本地快照，适合开发、开源协作和静态演示。
-- `http`：通过同源 `/api/content/*` 路由接入私有实时内容服务，适合正式环境。
+- `http`：通过同源 `/api/content/*` 路由接入实时内容服务，适合正式环境。
 
 本地模式的图片位于 `public/art/demo/`。如需切换到实时后端，请复制 `.env.example` 为 `.env` 并配置：
 
@@ -104,9 +106,9 @@ CONTENT_API_TIMEOUT_MS=8000
 
 ## GitHub Pages 部署
 
-仓库包含 [`Deploy GitHub Pages`](.github/workflows/deploy-github-pages.yml) 工作流。推送到 `main` 后，GitHub Actions 会使用 `local` 内容模式构建静态前端并发布；该流程不需要后端服务、数据库或部署密钥。
+仓库包含 [`Deploy GitHub Pages`](../.github/workflows/deploy-github-pages.yml) 工作流。推送到 `main` 的改动涉及 `frontend/` 或该工作流时，GitHub Actions 会使用 `local` 内容模式构建静态前端并发布；该流程不需要后端服务、数据库或部署密钥。
 
-GitHub Pages 版本只用于公开展示当前快照。正式环境仍可使用 `http` 内容模式接入私有后端，两种模式互不影响。
+GitHub Pages 版本只用于公开展示当前快照。正式环境仍可使用 `http` 内容模式接入独立部署的后端，两种模式互不影响。
 
 ## 项目结构
 
@@ -120,7 +122,7 @@ shared/                      # 公共路径与展示工具
 public/art/demo/             # 离线展示图片
 public/audio/                # 背景音乐
 docs/api/                    # 前后端内容接口契约
-.github/workflows/           # GitHub Pages 部署工作流
+../.github/workflows/        # GitHub Pages 部署工作流
 ```
 
 ## 添加或更新作品
@@ -133,13 +135,13 @@ docs/api/                    # 前后端内容接口契约
 4. 确认图片和音频拥有展示及再分发权限。
 5. 运行测试、Lint、类型检查和构建。
 
-正式环境的实时内容由私有后端提供，不应通过修改页面组件直接写入。
+正式环境的实时内容由独立部署的后端提供，不应通过修改页面组件直接写入。
 
 ## 开源贡献
 
 欢迎通过 Pull Request 改进界面、交互、性能、无障碍体验、移动端适配和内容展示。
 
-1. Fork 仓库，并从 `main` 创建功能分支。
+1. Fork 仓库，并从 `main` 创建功能分支，然后进入 `frontend/` 目录。
 2. 复制 `.env.example` 为 `.env`，默认使用 `CONTENT_SOURCE=local`。
 3. 完成修改后运行：
 
@@ -153,7 +155,7 @@ docs/api/                    # 前后端内容接口契约
 4. 在 Pull Request 中说明改动范围、验证结果和可能涉及的素材授权问题。
 5. 不要提交 `.env`、API Key、数据库连接串或没有明确再分发授权的素材。
 
-如果改动涉及实时内容接口，请保持 [`docs/api/content-api.md`](docs/api/content-api.md) 中的契约兼容。后端业务实现和后端仓库不属于本开源项目的提交范围。
+如果改动涉及实时内容接口，请保持 [`docs/api/content-api.md`](docs/api/content-api.md) 中的契约兼容。涉及后端时，请同时检查 [Go API](../backend/README.md) 并运行相关测试。
 
 ## 素材与许可证
 
@@ -163,4 +165,4 @@ docs/api/                    # 前后端内容接口契约
 - `public/audio/memories-in-soft-light.mp3` 为项目随附 BGM，重新发布或用于其他项目时，请确认其再分发授权。
 - MIT License 不自动授予摄影作品、BGM 或第三方资源的使用权；新增素材前请确认拥有展示和再分发权限。
 
-本仓库只开源前端实现。正式环境的 Go 内容 API、数据库、入库审核与运营数据属于独立的私有后端系统，不随本仓库发布。
+本仓库只开源前端实现。正式环境的 Go 内容 API、数据库、入库审核与运营数据属于独立的独立部署的后端系统，不随本仓库发布。
