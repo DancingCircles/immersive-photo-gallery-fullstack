@@ -45,7 +45,7 @@ export default defineConfig(async () => {
   const { cloudflare } = await import('@cloudflare/vite-plugin');
 
   return {
-    base: process.env.GITHUB_PAGES === 'true' ? '/immersive-photo-gallery/' : '/',
+    base: process.env.GITHUB_PAGES === 'true' ? '/immersive-photo-gallery-fullstack/' : '/',
     css: { postcss: { plugins: [tailwindcss()] } },
     server: isCodexSeatbeltSandbox
       ? { watch: { useFsEvents: false, usePolling: true } }
