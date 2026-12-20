@@ -105,3 +105,17 @@ void test('list query clamps limits and defaults non-finite limits', async () =>
   await listWorks(repository, { limit: Number.NaN });
   assert.deepEqual(received, [60, 1]);
 });
+
+void test('detail text stays available without matching excluded imagery', async () => {
+  const page = await localContentRepository.listWorks({ limit: 1 });
+  const card = page.items[0];
+  assert.deepEqual(Object.keys(card).sort(), [
+    'category', 'id', 'photographerName', 'publishedAt', 'thumbnail', 'title',
+  ]);
+  const detail = await localContentRepository.getWork(card.id);
+  assert.ok(detail.imageAnalysis && detail.promptZh && detail.negativePrompt);
+  const results = await localContentRepository.listWorks({
+    limit: 60, query: detail.negativePrompt,
+  });
+  assert.ok(!results.items.some((item) => item.id === card.id));
+});

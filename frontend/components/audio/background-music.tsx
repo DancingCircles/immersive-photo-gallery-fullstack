@@ -59,6 +59,15 @@ export default function BackgroundMusic() {
     audio.muted = settings.muted;
     if (settings.muted) audio.pause();
     hydratedRef.current = true;
+
+    // Start fetching after initial rendering. Playback still needs user input.
+    const warm = () => { audio.preload = 'auto'; };
+    if (typeof window.requestIdleCallback === 'function') {
+      const idle = window.requestIdleCallback(warm, { timeout: 2500 });
+      return () => window.cancelIdleCallback(idle);
+    }
+    const timer = window.setTimeout(warm, 1500);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -96,7 +105,7 @@ export default function BackgroundMusic() {
         className="background-music__audio"
         src={withPublicPath('/audio/memories-in-soft-light.mp3')}
         loop
-        preload="auto"
+        preload="none"
         aria-label={TRACK_TITLE}
       />
       <button

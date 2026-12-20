@@ -42,6 +42,7 @@ export default function GalleryClient({
     items: catalogItems,
     query,
     setQuery,
+    submitSearch,
     hasMore,
     loadMore,
     status: catalogStatus,
@@ -277,6 +278,7 @@ export default function GalleryClient({
         current="gallery"
         searchValue={query}
         onSearchChange={setQuery}
+        onSearchSubmit={submitSearch}
       />
       {catalogStatus === 'search-error' && (
         <div className="gallery-catalog__notice" role="alert">

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { CursorPage } from '@/application/ports/content-repository';
 import type { WorkSummary } from '@/domain/work/work';
+import { searchStaticGallery } from '@/infrastructure/local/ai-search';
 import { listGalleryWorks } from '@/infrastructure/content-client';
 import { createGalleryCatalogState, galleryCatalogReducer } from './catalog-state';
 
@@ -19,7 +20,15 @@ function toError(error: unknown) {
 
 export function useGalleryCatalog(initialPage: CursorPage<WorkSummary>) {
   const [state, dispatch] = useReducer(galleryCatalogReducer, initialPage, createGalleryCatalogState);
-  const [query, setQuery] = useState('');
+  const [query, changeQuery] = useState('');
+  const [submission, setSubmission] = useState(0);
+  const setQuery = (value: string) => {
+    setSubmission(0);
+    changeQuery(value);
+  };
+  const submitSearch = () => {
+    if (query.trim()) setSubmission(n => n + 1);
+  };
   const [retryVersion, setRetryVersion] = useState(0);
   const stateRef = useRef(state);
   const requestIdRef = useRef(0);
@@ -40,14 +49,16 @@ export function useGalleryCatalog(initialPage: CursorPage<WorkSummary>) {
     dispatch({ type: 'search-started', requestId, query });
     const timer = window.setTimeout(async () => {
       try {
-        const page = await listGalleryWorks({ limit: PAGE_LIMIT, query: normalizedQuery }, controller.signal);
+        const ranked = submission ? await searchStaticGallery(normalizedQuery, controller.signal) : null;
+        if (controller.signal.aborted) return;
+        const page = ranked ?? await listGalleryWorks({ limit: PAGE_LIMIT, query: normalizedQuery }, controller.signal);
         dispatch({ type: 'search-succeeded', requestId, page });
       } catch (error) {
         if (!isAbort(error)) dispatch({ type: 'search-failed', requestId, error: toError(error) });
       }
-    }, SEARCH_DEBOUNCE_MS);
+    }, submission ? 0 : SEARCH_DEBOUNCE_MS);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [initialPage, query, retryVersion]);
+  }, [initialPage, query, retryVersion, submission]);
 
   useEffect(() => () => { abortRef.current?.abort(); }, []);
 
@@ -72,5 +83,5 @@ export function useGalleryCatalog(initialPage: CursorPage<WorkSummary>) {
     setRetryVersion((version) => version + 1);
   }, [loadMore]);
 
-  return { items: state.items, query, setQuery, hasMore: state.hasMore, loadMore, status: state.status, error: state.error, retry };
+  return { items: state.items, query, setQuery, submitSearch, hasMore: state.hasMore, loadMore, status: state.status, error: state.error, retry };
 }

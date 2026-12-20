@@ -1,0 +1,16 @@
+name = "gallery-ai-search"
+main = "index.mjs"
+compatibility_date = "2025-09-01"
+workers_dev = true
+preview_urls = false
+
+[define]
+"process.env.NEXT_PUBLIC_BASE_PATH" = '""'
+
+[[durable_objects.bindings]]
+name = "SEARCH"
+class_name = "GallerySearch"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GallerySearch"]

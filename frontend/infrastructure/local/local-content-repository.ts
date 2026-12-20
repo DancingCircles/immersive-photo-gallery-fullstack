@@ -6,9 +6,9 @@ import { dailyFixtureWorkIDs, fixtureSearchTags, workFixtures } from './fixtures
 
 const MAX_LIMIT = 60;
 
-function summary(work: WorkDetail): WorkSummary {
-  const { image: _image, artistStatement: _statement, editorialNote: _note, aiAnalysis: _analysis, attribution: _attribution, ...result } = work;
-  return result;
+export function summary(work: WorkDetail): WorkSummary {
+  const { id, title, photographerName, publishedAt, category, thumbnail } = work;
+  return { id, title, photographerName, publishedAt, category, thumbnail };
 }
 
 function normalizeLimit(limit: number) {
@@ -26,9 +26,7 @@ function offsetFromCursor(cursor: string | undefined) {
   return offset;
 }
 
-function matches(work: WorkDetail, query: string | undefined) {
-  if (!query) return true;
-  const term = query.trim().toLocaleLowerCase();
+function matches(work: WorkDetail, term: string) {
   if (!term) return true;
   return [
     work.title,
@@ -41,7 +39,6 @@ function matches(work: WorkDetail, query: string | undefined) {
     work.localizedDescription,
     work.promptZh,
     work.promptEn,
-    work.negativePrompt,
     work.imageAnalysis,
     work.attribution.creditLine,
     work.attribution.licenseName,
@@ -52,7 +49,8 @@ export const localContentRepository: ContentRepository = {
   async listWorks(input: ListWorksInput): Promise<CursorPage<WorkSummary>> {
     const offset = offsetFromCursor(input.cursor);
     const limit = normalizeLimit(input.limit);
-    const filtered = workFixtures.filter((work) => matches(work, input.query));
+    const term = input.query?.trim().toLocaleLowerCase() ?? '';
+    const filtered = workFixtures.filter((work) => matches(work, term));
     if (input.cursor !== undefined && offset >= filtered.length) {
       throw new ContentError('INVALID_CURSOR', 'Invalid cursor', { status: 400 });
     }

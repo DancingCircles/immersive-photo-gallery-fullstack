@@ -16,10 +16,12 @@ export default function SiteNav({
   current,
   searchValue = '',
   onSearchChange,
+  onSearchSubmit,
   children,
 }: {
   current: 'featured' | 'gallery';
   searchValue?: string;
+  onSearchSubmit?: () => void;
   onSearchChange?: (value: string) => void;
   children?: ReactNode;
 }) {
@@ -75,6 +77,7 @@ export default function SiteNav({
           <input
             ref={searchInputRef}
             type="search"
+            enterKeyHint="search"
             value={searchValue}
             tabIndex={searchOpen ? 0 : -1}
             aria-label="搜索作品"
@@ -82,6 +85,11 @@ export default function SiteNav({
             placeholder="想看什么，尽管搜"
             onChange={(event) => onSearchChange(event.target.value)}
             onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === 'Enter' && !event.repeat && onSearchSubmit) {
+                event.preventDefault();
+                onSearchSubmit();
+              }
               if (event.key === 'Escape') closeSearch();
             }}
           />

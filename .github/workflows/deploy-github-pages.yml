@@ -44,6 +44,7 @@ jobs:
           GITHUB_PAGES: 'true'
           NEXT_PUBLIC_BASE_PATH: /immersive-photo-gallery-fullstack
           NEXT_PUBLIC_STATIC_DEMO: 'true'
+          NEXT_PUBLIC_SEARCH_URL: ${{ vars.GALLERY_SEARCH_URL }}
 
       - name: Normalize clean URLs for GitHub Pages
         run: node scripts/prepare-github-pages.mjs
