@@ -24,7 +24,8 @@ import {
   type ViewMode,
 } from '@/shared/geometry/gallery-projection';
 import { cameraDistanceForDrag, isDragGesture } from '@/shared/input/drag';
-import { createCrossOriginImage } from './cross-origin-image';
+import { createGalleryLoader } from './cross-origin-image';
+
 import {
   virtualCellForOffset,
   catalogIndexForCell,
@@ -32,6 +33,8 @@ import {
   shouldPrefetchCatalog,
   createBindingGeneration,
 } from './virtual-grid';
+
+declare const __GALLERY_PREVIEWS__: Record<string, string>;
 
 // These values and the radial mapping mirror the public production shader.
 const lens = {
@@ -103,11 +106,12 @@ export default function Scene({
     >(null),
     fail = useRef(onError);
   useLayoutEffect(() => {
+    searchModeRef.current = searchMode;
     itemsRef.current = items;
     hasMoreRef.current = hasMore;
     needMoreRef.current = onNeedMore;
     applyItemsRef.current?.(items);
-  }, [items, hasMore, onNeedMore]);
+  }, [items, hasMore, onNeedMore, searchMode]);
   useEffect(() => {
     modeRef.current = mode;
     wakeSceneRef.current?.();
@@ -124,11 +128,6 @@ export default function Scene({
     selectedTileRef.current = selectedTileIndex;
     applyThemeRef.current?.(themeRef.current);
   }, [selectedTileIndex]);
-  useLayoutEffect(() => {
-    searchModeRef.current = searchMode;
-    applyItemsRef.current?.(itemsRef.current);
-    wakeSceneRef.current?.();
-  }, [searchMode]);
   useLayoutEffect(() => {
     visibleProjectIdsRef.current = visibleProjectIds;
     applyVisibilityRef.current?.(visibleProjectIds);
@@ -187,6 +186,8 @@ export default function Scene({
       previousOffsetX = Number.NaN,
       previousOffsetY = Number.NaN,
       needsPicking = true;
+    const loadImage = createGalleryLoader();
+    const previews = __GALLERY_PREVIEWS__;
     let requestRender = () => {};
     const materials: THREE.Material[] = [],
       textures: THREE.Texture[] = [],
@@ -199,7 +200,6 @@ export default function Scene({
     // Each repeating tile owns its texture so only the hovered position changes.
     const createCardSurface = (tileIndex: number): CardSurface => {
       let p: GalleryCard | undefined;
-      let pendingImage: HTMLImageElement | undefined;
       const generation = createBindingGeneration();
       const canvas = document.createElement('canvas');
       canvas.width = CARD_CANVAS_WIDTH;
@@ -283,10 +283,6 @@ export default function Scene({
           paint(activeTheme, hovered, extracted),
         bind: (work) => {
           const currentGeneration = generation.next();
-          if (pendingImage) {
-            pendingImage.onload = pendingImage.onerror = null;
-            pendingImage.src = '';
-          }
           if (surface === hoveredSurface) hoveredSurface = null;
           p = work;
           loadedImage = undefined;
@@ -296,10 +292,9 @@ export default function Scene({
             isGalleryTileExtracted(tileIndex, selectedTileRef.current),
           );
           if (!work) return;
-          const img = createCrossOriginImage();
-          pendingImage = img;
-          img.onload = () => {
-            if (!alive || !generation.isCurrent(currentGeneration)) return;
+          const display = (img: HTMLImageElement | null, preview = false) => {
+            if (!img || !alive || !generation.isCurrent(currentGeneration)) return;
+            if (preview && loadedImage) return;
             loadedImage = img;
             surface.repaint(
               themeRef.current,
@@ -311,15 +306,13 @@ export default function Scene({
             );
             requestRender();
           };
-          img.src = work.sceneImageSrc;
+          const preview = previews[work.id];
+          if (preview) void loadImage(preview, true).then(img => display(img, true));
+          void loadImage(work.sceneImageSrc).then(img => display(img));
         },
         release: () => {
           generation.next();
-          if (pendingImage) {
-            pendingImage.onload = pendingImage.onerror = null;
-            pendingImage.src = '';
-          }
-          loadedImage = pendingImage = undefined;
+          loadedImage = undefined;
           if (surface === hoveredSurface) hoveredSurface = null;
         },
       };
@@ -394,6 +387,10 @@ export default function Scene({
         !hidden && !!project && (!visibleIds || visibleIds.includes(project.id));
       needsPicking = true;
     };
+    // Keep tile indices stable while starting visible requests first.
+    const distance = (tile: THREE.Mesh) =>
+      Math.hypot(tile.userData.column + 0.5 - cols / 2, tile.userData.row + 0.5 - rows / 2);
+    const centerFirst = [...tiles].sort((a, b) => distance(a) - distance(b));
     let prefetchedLength = -1;
     let lastPrefetchAt = -Infinity;
     let previousSearchMode = searchModeRef.current;
@@ -413,7 +410,7 @@ export default function Scene({
       previousSearchMode = searchModeRef.current;
       const layout = layoutFor(catalog);
       const searchCount = searchModeRef.current ? searchTileCount(catalog) : 0;
-      for (const tile of tiles) {
+      for (const tile of centerFirst) {
         tile.userData.catalogFirstId = catalog[0]?.id;
         if (searchModeRef.current) {
           const tileIndex = tile.userData.tileIndex as number;
@@ -519,10 +516,11 @@ export default function Scene({
           element.clientHeight,
         dx = (e.clientX - lastX) * scale,
         dy = -(e.clientY - lastY) * scale;
-      offsetX += dx;
-      offsetY += dy;
-      vx = dx;
-      vy = dy;
+      const horizontal = searchModeRef.current && Math.abs(dy) > Math.abs(dx) ? -dy : dx;
+      vx = horizontal;
+      vy = searchModeRef.current ? 0 : dy;
+      offsetX += vx;
+      offsetY += vy;
       lastX = e.clientX;
       lastY = e.clientY;
       requestRender();
@@ -559,7 +557,9 @@ export default function Scene({
       e.preventDefault();
       const unit =
         e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? element.clientHeight : 1;
-      vx = -e.deltaX * unit * 0.001;
+      const delta = searchModeRef.current && Math.abs(e.deltaY) > Math.abs(e.deltaX)
+        ? e.deltaY : e.deltaX;
+      vx = -delta * unit * 0.001;
       vy = e.deltaY * unit * 0.001;
       offsetX += vx;
       offsetY += vy;

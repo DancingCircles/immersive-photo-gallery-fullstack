@@ -40,6 +40,7 @@ void test('a new search replaces the current directory', () => {
     requestId: 1,
     query: 'new',
   });
+  assert.equal(searching.items, initial.items);
   const result = galleryCatalogReducer(searching, {
     type: 'search-succeeded',
     requestId: 1,

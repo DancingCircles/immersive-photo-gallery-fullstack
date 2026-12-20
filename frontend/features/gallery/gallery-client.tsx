@@ -42,7 +42,7 @@ export default function GalleryClient({
     items: catalogItems,
     query,
     setQuery,
-    submitSearch,
+    submitSearch, searchMode, hint, aiEnabled, searchingAI, setComposing,
     hasMore,
     loadMore,
     status: catalogStatus,
@@ -260,7 +260,7 @@ export default function GalleryClient({
           items={items}
           hasMore={hasMore}
           onNeedMore={loadMore}
-          searchMode={query.trim().length > 0}
+          searchMode={searchMode}
           visibleProjectIds={visibleProjectIds}
           mode={mode}
           theme="light"
@@ -278,7 +278,10 @@ export default function GalleryClient({
         current="gallery"
         searchValue={query}
         onSearchChange={setQuery}
-        onSearchSubmit={submitSearch}
+        onSearchSubmit={aiEnabled ? submitSearch : undefined}
+        searchHint={hint}
+        searchBusy={searchingAI}
+        onComposing={setComposing}
       />
       {catalogStatus === 'search-error' && (
         <div className="gallery-catalog__notice" role="alert">
@@ -288,13 +291,6 @@ export default function GalleryClient({
           </button>
         </div>
       )}
-      {query.trim() &&
-        catalogStatus === 'ready' &&
-        visibleProjectIds.length === 0 && (
-          <output className="gallery-empty-results">
-            NO WORKS FOUND / 未找到作品
-          </output>
-        )}
       {catalogStatus === 'load-more-error' && (
         <div className="gallery-catalog__notice" role="alert">
           <span>{catalogError?.message ?? '加载更多作品失败'}</span>

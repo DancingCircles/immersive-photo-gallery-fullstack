@@ -68,7 +68,6 @@ export function galleryCatalogReducer(
     case 'search-started':
       return {
         ...state,
-        items: [],
         query: action.query,
         nextCursor: null,
         hasMore: false,

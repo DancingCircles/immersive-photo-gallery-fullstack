@@ -21,13 +21,19 @@ function toError(error: unknown) {
 export function useGalleryCatalog(initialPage: CursorPage<WorkSummary>) {
   const [state, dispatch] = useReducer(galleryCatalogReducer, initialPage, createGalleryCatalogState);
   const [query, changeQuery] = useState('');
+  const [fallback, setFallback] = useState(false);
+  const [composing, setComposing] = useState(false);
   const [submission, setSubmission] = useState(0);
   const setQuery = (value: string) => {
+    setFallback(false);
     setSubmission(0);
     changeQuery(value);
   };
   const submitSearch = () => {
-    if (query.trim()) setSubmission(n => n + 1);
+    if (query.trim() && !composing && !(submission && state.status === 'searching')) {
+      setFallback(false);
+      setSubmission(n => n + 1);
+    }
   };
   const [retryVersion, setRetryVersion] = useState(0);
   const stateRef = useRef(state);
@@ -39,6 +45,7 @@ export function useGalleryCatalog(initialPage: CursorPage<WorkSummary>) {
   useEffect(() => {
     const requestId = ++requestIdRef.current;
     abortRef.current?.abort();
+    if (composing) return;
     const normalizedQuery = query.trim();
     if (!normalizedQuery) {
       dispatch({ type: 'initial-restored', requestId, page: initialPage });
@@ -52,13 +59,15 @@ export function useGalleryCatalog(initialPage: CursorPage<WorkSummary>) {
         const ranked = submission ? await searchStaticGallery(normalizedQuery, controller.signal) : null;
         if (controller.signal.aborted) return;
         const page = ranked ?? await listGalleryWorks({ limit: PAGE_LIMIT, query: normalizedQuery }, controller.signal);
+        if (controller.signal.aborted || requestId !== requestIdRef.current) return;
+        setFallback(Boolean(submission && !ranked));
         dispatch({ type: 'search-succeeded', requestId, page });
       } catch (error) {
         if (!isAbort(error)) dispatch({ type: 'search-failed', requestId, error: toError(error) });
       }
     }, submission ? 0 : SEARCH_DEBOUNCE_MS);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [initialPage, query, retryVersion, submission]);
+  }, [initialPage, query, retryVersion, submission, composing]);
 
   useEffect(() => () => { abortRef.current?.abort(); }, []);
 
@@ -83,5 +92,15 @@ export function useGalleryCatalog(initialPage: CursorPage<WorkSummary>) {
     setRetryVersion((version) => version + 1);
   }, [loadMore]);
 
-  return { items: state.items, query, setQuery, submitSearch, hasMore: state.hasMore, loadMore, status: state.status, error: state.error, retry };
+  const aiEnabled = process.env.NEXT_PUBLIC_STATIC_DEMO === 'true' && !!process.env.NEXT_PUBLIC_SEARCH_URL;
+  const searchingAI = Boolean(submission && state.status === 'searching');
+  const empty = state.status === 'ready' && !state.items.length;
+  const hint = !query.trim() || composing || state.query !== query || state.status === 'search-error' ? ''
+    : searchingAI ? 'AI 正在寻找匹配的作品…'
+    : fallback ? 'AI 暂不可用，已切换到关键词搜索' + (empty ? '，暂无匹配' : '')
+    : empty && (!aiEnabled || submission) ? '未找到匹配的作品，换个描述试试'
+    : empty ? '关键词未匹配，按回车或点 AI 搜索'
+    : '';
+  const items = query.trim() && !state.items.length ? initialPage.items : state.items;
+  return { items, searchMode: items !== initialPage.items && !!state.query, hint, aiEnabled, searchingAI, setComposing, query, setQuery, submitSearch, hasMore: state.hasMore, loadMore, status: state.status, error: state.error, retry };
 }

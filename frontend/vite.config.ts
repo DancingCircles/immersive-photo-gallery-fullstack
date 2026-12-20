@@ -1,3 +1,4 @@
+import sharpModule from 'sharp';
 import { sites } from '@openai/sites-vite-plugin';
 import tailwindcss from '@tailwindcss/postcss';
 import vinext from 'vinext';
@@ -44,7 +45,22 @@ export default defineConfig(async () => {
   // Wrangler snapshots its log path while the Cloudflare plugin is imported.
   const { cloudflare } = await import('@cloudflare/vite-plugin');
 
+  // Bundle small previews with the scene so a cold CDN cannot leave empty cards.
+  const previews: Record<string, string> = {};
+  if (process.env.GITHUB_PAGES === 'true') {
+    // vinext declares the top-level sharp module as unknown.
+    const sharp = sharpModule as typeof import('sharp/lib/index');
+    const { default: catalog } = await import('../shared/catalog/index.json');
+    for (const { id, thumbnail } of catalog.slice(0, 48)) {
+      const bytes = await sharp('public' + thumbnail.src)
+        .resize(80, 80, { fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 42 }).toBuffer();
+      previews[id] = 'data:image/webp;base64,' + bytes.toString('base64');
+    }
+  }
+
   return {
+    define: { __GALLERY_PREVIEWS__: JSON.stringify(previews) },
     base: process.env.GITHUB_PAGES === 'true' ? '/immersive-photo-gallery-fullstack/' : '/',
     css: { postcss: { plugins: [tailwindcss()] } },
     server: isCodexSeatbeltSandbox

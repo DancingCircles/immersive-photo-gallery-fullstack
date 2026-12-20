@@ -17,10 +17,16 @@ export default function SiteNav({
   searchValue = '',
   onSearchChange,
   onSearchSubmit,
+  searchHint,
+  searchBusy,
+  onComposing,
   children,
 }: {
   current: 'featured' | 'gallery';
   searchValue?: string;
+  searchHint?: string;
+  searchBusy?: boolean;
+  onComposing?: (active: boolean) => void;
   onSearchSubmit?: () => void;
   onSearchChange?: (value: string) => void;
   children?: ReactNode;
@@ -33,12 +39,19 @@ export default function SiteNav({
   }, [searchOpen]);
 
   const closeSearch = () => {
+    onComposing?.(false);
     onSearchChange?.('');
     setSearchOpen(false);
   };
 
+  const submit = () => {
+    if (!searchValue.trim() || searchBusy || !onSearchSubmit) return;
+    searchInputRef.current?.blur();
+    onSearchSubmit();
+  };
+
   return (
-    <nav className="site-nav" aria-label="页面导航">
+    <nav data-search-open={searchOpen} className="site-nav" aria-label="页面导航">
       {children}
       <div className="site-nav__links">
         {isStaticDemo ? (
@@ -82,17 +95,26 @@ export default function SiteNav({
             tabIndex={searchOpen ? 0 : -1}
             aria-label="搜索作品"
             aria-hidden={!searchOpen}
-            placeholder="想看什么，尽管搜"
+            placeholder={onSearchSubmit ? '描述想看的画面' : '搜索作品'}
+            onCompositionStart={() => onComposing?.(true)}
+            onCompositionEnd={() => onComposing?.(false)}
             onChange={(event) => onSearchChange(event.target.value)}
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing) return;
               if (event.key === 'Enter' && !event.repeat && onSearchSubmit) {
                 event.preventDefault();
-                onSearchSubmit();
+                submit();
               }
               if (event.key === 'Escape') closeSearch();
             }}
           />
+          {searchOpen && onSearchSubmit && (
+            <button type="button" className="site-nav__ai" disabled={!searchValue.trim() || searchBusy}
+              onClick={submit} aria-label="AI 搜索">
+              ↵ AI 搜索
+            </button>
+          )}
+          {searchOpen && searchHint && <output className="site-nav__hint">{searchHint}</output>}
           <button
             type="button"
             aria-label={searchOpen ? '关闭搜索' : '搜索作品'}
