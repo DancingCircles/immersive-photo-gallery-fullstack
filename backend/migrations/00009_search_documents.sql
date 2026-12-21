@@ -1,11 +1,7 @@
 -- Search documents keep public retrieval concerns separate from the work read model.
--- The optional vector is intentionally unconstrained until an embedding provider
--- is configured; lexical search remains the safe fallback.
 CREATE TABLE IF NOT EXISTS work_search_documents (
     work_id UUID PRIMARY KEY REFERENCES works(id) ON DELETE CASCADE,
     search_text TEXT NOT NULL DEFAULT '',
-    embedding vector,
-    embedding_model TEXT NOT NULL DEFAULT '',
     indexed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );

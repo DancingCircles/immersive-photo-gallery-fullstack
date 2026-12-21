@@ -422,7 +422,7 @@ func TestIngestionMigrationPreservesV1Content(t *testing.T) {
 		t.Fatalf("read V1 migration: %v", err)
 	}
 	v1SQL := string(v1)
-	for _, extension := range []string{"pg_trgm", "vector", "uuid-ossp"} {
+	for _, extension := range []string{"pg_trgm", "uuid-ossp"} {
 		v1SQL = strings.Replace(v1SQL, `CREATE EXTENSION IF NOT EXISTS "`+extension+`";`, "", 1)
 	}
 	if _, err := conn.Exec(ctx, v1SQL); err != nil {

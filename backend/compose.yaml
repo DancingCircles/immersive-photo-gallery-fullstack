@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: pgvector/pgvector:pg17
+    image: ${POSTGRES_IMAGE:-postgres:17-bookworm}
     environment:
       POSTGRES_USER: gallery
       POSTGRES_PASSWORD: gallery
@@ -25,16 +25,13 @@ services:
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-gallery-local}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-gallery-local-secret}
       MINIO_USE_SSL: "false"
-      SEARCH_EMBEDDING_ENABLED: ${SEARCH_EMBEDDING_ENABLED:-false}
-      SEARCH_EMBEDDING_BASE_URL: ${SEARCH_EMBEDDING_BASE_URL:-}
-      SEARCH_EMBEDDING_API_KEY: ${SEARCH_EMBEDDING_API_KEY:-}
-      SEARCH_EMBEDDING_MODEL: ${SEARCH_EMBEDDING_MODEL:-}
-      SEARCH_EMBEDDING_TIMEOUT: ${SEARCH_EMBEDDING_TIMEOUT:-5s}
     ports:
       - "${API_PORT:-8080}:8080"
     depends_on:
       postgres:
         condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
   worker:
     build: .
     command: ["/usr/local/bin/worker"]
@@ -51,23 +48,20 @@ services:
       DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       DEEPSEEK_VISION_MODEL: ${DEEPSEEK_VISION_MODEL:-}
-      SEARCH_EMBEDDING_ENABLED: ${SEARCH_EMBEDDING_ENABLED:-false}
-      SEARCH_EMBEDDING_BASE_URL: ${SEARCH_EMBEDDING_BASE_URL:-}
-      SEARCH_EMBEDDING_API_KEY: ${SEARCH_EMBEDDING_API_KEY:-}
-      SEARCH_EMBEDDING_MODEL: ${SEARCH_EMBEDDING_MODEL:-}
-      SEARCH_EMBEDDING_TIMEOUT: ${SEARCH_EMBEDDING_TIMEOUT:-5s}
       # The public homepage depends on a daily recommendation. Keep the
       # curator enabled in the standard stack; deployments can opt out only
       # when they provide recommendations through another workflow.
       DAILY_INGEST_ENABLED: ${DAILY_INGEST_ENABLED:-true}
-      WIKIMEDIA_USER_AGENT: ${WIKIMEDIA_USER_AGENT:-immersive-photo-gallery/1.0 (https://github.com/DancingCircles/immersive-photo-gallery-api)}
+      WIKIMEDIA_USER_AGENT: ${WIKIMEDIA_USER_AGENT:-immersive-photo-gallery/1.0 (https://github.com/DancingCircles/immersive-photo-gallery-fullstack)}
       DAILY_INGEST_TARGET: ${DAILY_INGEST_TARGET:-20}
       DAILY_INGEST_CANDIDATE_LIMIT: ${DAILY_INGEST_CANDIDATE_LIMIT:-25}
     depends_on:
       postgres:
         condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
   minio:
-    image: minio/minio:latest
+    image: cgr.dev/chainguard/minio@sha256:c20251e189233dc49ed79646784d8ffa01ce5571f9a77754d2a53af0447ab904
     command: server /data --console-address :9001
     environment:
       MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-gallery-local}
@@ -75,28 +69,17 @@ services:
     ports:
       - "${MINIO_API_PORT:-9000}:9000"
       - "${MINIO_CONSOLE_PORT:-9001}:9001"
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
-      interval: 5s
-      timeout: 3s
-      retries: 12
     volumes:
       - gallery-minio:/data
   minio-init:
-    image: minio/mc:latest
+    image: cgr.dev/chainguard/minio-client@sha256:42e12600bb3c827e81f6d65edd19d1f627f781963c614061b8b00d4453b02a86
     environment:
-      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-gallery-local}
-      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-gallery-local-secret}
-      MINIO_BUCKET: ${MINIO_BUCKET:-gallery-media}
-    entrypoint:
-      - /bin/sh
-      - -ec
-      - >-
-        mc alias set local http://minio:9000 "$$MINIO_ACCESS_KEY" "$$MINIO_SECRET_KEY" &&
-        mc mb --ignore-existing "local/$$MINIO_BUCKET"
+      MC_HOST_local: http://${MINIO_ACCESS_KEY:-gallery-local}:${MINIO_SECRET_KEY:-gallery-local-secret}@minio:9000
+    command: ["mb", "--ignore-existing", "local/${MINIO_BUCKET:-gallery-media}"]
     depends_on:
       minio:
-        condition: service_healthy
+        condition: service_started
+    restart: "on-failure:6"
 volumes:
   gallery-postgres:
   gallery-minio:

@@ -28,7 +28,11 @@ export default {
     const fail = status => new Response(null, { status, headers });
     if (new URL(request.url).pathname !== '/search') return fail(404);
     if (request.headers.get('origin') !== origin) return fail(403);
-    if (request.method === 'OPTIONS') return fail(204);
+    if (request.method === 'OPTIONS') {
+      const preflight = new Headers(headers);
+      if (env.RELEASE_SHA && env.DEEPSEEK_API_KEY) preflight.set('x-gallery-release', env.RELEASE_SHA);
+      return new Response(null, { status: 204, headers: preflight });
+    }
     if (request.method !== 'POST') return fail(405);
     if (!env.DEEPSEEK_API_KEY) return fail(503);
     if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') return fail(415);

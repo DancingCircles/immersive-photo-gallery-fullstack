@@ -7,30 +7,18 @@ import (
 	"strings"
 
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/analysis"
-	"github.com/DancingCircles/immersive-photo-gallery-api/internal/search"
-	"github.com/DancingCircles/immersive-photo-gallery-api/internal/storage"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // AnalysisRepository persists simple image analysis and its retry metadata.
 // It is deliberately not a queue: a failed work remains an ordinary draft.
 type AnalysisRepository struct {
-	pool      *pgxpool.Pool
-	model     string
-	embedding search.EmbeddingProvider
-	media     storage.Reader
+	pool  *pgxpool.Pool
+	model string
 }
 
 func NewAnalysisRepository(pool *pgxpool.Pool, model string) *AnalysisRepository {
-	return NewAnalysisRepositoryWithEmbedding(pool, model, nil)
-}
-
-func NewAnalysisRepositoryWithEmbedding(pool *pgxpool.Pool, model string, embedding search.EmbeddingProvider) *AnalysisRepository {
-	return &AnalysisRepository{pool: pool, model: model, embedding: embedding}
-}
-
-func NewAnalysisRepositoryWithEmbeddingAndMedia(pool *pgxpool.Pool, model string, embedding search.EmbeddingProvider, media storage.Reader) *AnalysisRepository {
-	return &AnalysisRepository{pool: pool, model: model, embedding: embedding, media: media}
+	return &AnalysisRepository{pool: pool, model: model}
 }
 
 func (r *AnalysisRepository) Save(ctx context.Context, workID string, result analysis.Result) error {
@@ -48,6 +36,11 @@ func (r *AnalysisRepository) Save(ctx context.Context, workID string, result ana
 		return fmt.Errorf("postgres: begin save analysis: %w", err)
 	}
 	defer tx.Rollback(ctx)
+
+	// Serialize analysis and interpretation writes before rebuilding their shared index.
+	if _, err = tx.Exec(ctx, "SELECT id FROM works WHERE id=$1 FOR NO KEY UPDATE", workID); err != nil {
+		return fmt.Errorf("postgres: lock work for indexing: %w", err)
+	}
 	_, err = tx.Exec(ctx, `INSERT INTO work_analyses (work_id,quality_score,confidence,tags,summary,rubric_version,provider,model_version,raw_response,ocr_text,rubric)
 		VALUES ($1,$2,$3,$4::jsonb,$5,'exhibition-v2','deepseek',$6,$7::jsonb,$8,$7::jsonb)
 		ON CONFLICT (work_id) DO UPDATE SET quality_score=EXCLUDED.quality_score,confidence=EXCLUDED.confidence,tags=EXCLUDED.tags,summary=EXCLUDED.summary,rubric_version=EXCLUDED.rubric_version,provider=EXCLUDED.provider,model_version=EXCLUDED.model_version,raw_response=EXCLUDED.raw_response,ocr_text=EXCLUDED.ocr_text,rubric=EXCLUDED.rubric,created_at=now()`,
@@ -70,13 +63,12 @@ func (r *AnalysisRepository) Save(ctx context.Context, workID string, result ana
 			return fmt.Errorf("postgres: attach controlled tag: %w", err)
 		}
 	}
+	if err = refreshSearchDocument(ctx, tx, workID); err != nil {
+		return err
+	}
 	if err = tx.Commit(ctx); err != nil {
 		return fmt.Errorf("postgres: commit analysis: %w", err)
 	}
-	// Search indexing is auxiliary. A provider outage must not turn a durable
-	// scoring result back into a failed enrichment job; the worker backfill can
-	// retry indexing independently.
-	_ = refreshSearchDocument(ctx, r.pool, workID, r.embedding, r.media)
 	return nil
 }
 
@@ -139,22 +131,28 @@ func (r *AnalysisRepository) InterpretationInput(ctx context.Context, workID str
 }
 
 func (r *AnalysisRepository) SaveInterpretation(ctx context.Context, workID string, interpretation analysis.Interpretation) error {
-	_, err := r.pool.Exec(ctx, `INSERT INTO work_interpretations (work_id,content,localized_title,localized_description,prompt_zh,prompt_en,negative_prompt,prompt_version,provider,model_version) VALUES ($1,$2,$3,$4,$5,$6,$7,'photography-multimodal-v1','deepseek',$8)
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("postgres: begin save interpretation: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	// Serialize analysis and interpretation writes before rebuilding their shared index.
+	if _, err = tx.Exec(ctx, "SELECT id FROM works WHERE id=$1 FOR NO KEY UPDATE", workID); err != nil {
+		return fmt.Errorf("postgres: lock work for indexing: %w", err)
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO work_interpretations (work_id,content,localized_title,localized_description,prompt_zh,prompt_en,negative_prompt,prompt_version,provider,model_version) VALUES ($1,$2,$3,$4,$5,$6,$7,'photography-multimodal-v1','deepseek',$8)
 		ON CONFLICT (work_id) DO UPDATE SET content=EXCLUDED.content,localized_title=EXCLUDED.localized_title,localized_description=EXCLUDED.localized_description,prompt_zh=EXCLUDED.prompt_zh,prompt_en=EXCLUDED.prompt_en,negative_prompt=EXCLUDED.negative_prompt,prompt_version=EXCLUDED.prompt_version,provider=EXCLUDED.provider,model_version=EXCLUDED.model_version,created_at=now()`, workID, interpretation.Content, interpretation.LocalizedTitle, interpretation.LocalizedDescription, interpretation.PromptZH, interpretation.PromptEN, interpretation.NegativePrompt, r.model)
 	if err != nil {
 		return fmt.Errorf("postgres: save interpretation: %w", err)
 	}
-	_ = refreshSearchDocument(ctx, r.pool, workID, r.embedding, r.media)
-	return nil
-}
-
-// RebuildSearchDocuments backfills the search index for existing works after
-// enabling an embedding provider or changing its model.
-func (r *AnalysisRepository) RebuildSearchDocuments(ctx context.Context) error {
-	if r.embedding == nil {
-		return nil
+	if err = refreshSearchDocument(ctx, tx, workID); err != nil {
+		return err
 	}
-	return rebuildSearchDocuments(ctx, r.pool, r.embedding, r.media)
+	if err = tx.Commit(ctx); err != nil {
+		return fmt.Errorf("postgres: commit interpretation: %w", err)
+	}
+	return nil
 }
 
 var _ analysis.Repository = (*AnalysisRepository)(nil)

@@ -33,7 +33,7 @@ func TestMigrate(t *testing.T) {
 		t.Fatalf("second Migrate() error = %v", err)
 	}
 
-	for _, extension := range []string{"pg_trgm", "vector", "uuid-ossp"} {
+	for _, extension := range []string{"pg_trgm", "uuid-ossp"} {
 		var exists bool
 		if err := pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = $1)", extension).Scan(&exists); err != nil {
 			t.Fatalf("query extension %q: %v", extension, err)

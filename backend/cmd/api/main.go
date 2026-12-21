@@ -14,7 +14,6 @@ import (
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/content"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/httpapi"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/postgres"
-	"github.com/DancingCircles/immersive-photo-gallery-api/internal/search"
 	"github.com/DancingCircles/immersive-photo-gallery-api/internal/storage"
 )
 
@@ -45,16 +44,7 @@ func main() {
 		logger.Error("object storage configuration failed", "error", err)
 		os.Exit(1)
 	}
-	var embedding search.EmbeddingProvider
-	if cfg.Search.EmbeddingEnabled {
-		provider, providerErr := search.NewHTTPMultimodalEmbeddingProvider(cfg.Search.EmbeddingBaseURL, cfg.Search.EmbeddingAPIKey, cfg.Search.EmbeddingModel, &http.Client{Timeout: cfg.Search.EmbeddingTimeout})
-		if providerErr != nil {
-			logger.Error("search embedding configuration failed", "error", providerErr)
-			os.Exit(1)
-		}
-		embedding = provider
-	}
-	router := httpapi.NewRouterWithImages(content.NewService(postgres.NewContentRepositoryWithEmbedding(pool, embedding)), postgres.NewPublicImageStore(pool, objects), pool.Ping, logger)
+	router := httpapi.NewRouterWithImages(content.NewService(postgres.NewContentRepository(pool)), postgres.NewPublicImageStore(pool, objects), pool.Ping, logger)
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
 		Handler:           router,

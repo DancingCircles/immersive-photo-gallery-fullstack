@@ -3,6 +3,7 @@ package postgres_test
 import (
 	"context"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -32,6 +33,7 @@ func TestAnalysisRepositoryPersistsOCRAndControlledTags(t *testing.T) {
 		t.Fatal(err)
 	}
 	repository := postgres.NewAnalysisRepository(pool, "deepseek-test")
+	validInterpretation := strings.Repeat("雾中森林", 35)
 	result := analysis.Result{OCR: "GALLERY", Tags: []string{"city", "night", "blue"}, QualityScore: 82.5, Confidence: .8, Rubric: analysis.ModelResult{Composition: analysis.Criterion{Score: 90, Reason: "构图"}}}
 	if err := repository.Save(ctx, workID, result); err != nil {
 		t.Fatal(err)
@@ -42,6 +44,35 @@ func TestAnalysisRepositoryPersistsOCRAndControlledTags(t *testing.T) {
 	}
 	if ocr != "GALLERY" || tags != `["city", "night", "blue"]` || provider != "deepseek" || model != "deepseek-test" {
 		t.Fatalf("stored = %q/%q/%q/%q", ocr, tags, provider, model)
+	}
+	if err := repository.SaveInterpretation(ctx, workID, analysis.Interpretation{Content: validInterpretation}); err != nil {
+		t.Fatal(err)
+	}
+	var indexed string
+	if err := pool.QueryRow(ctx, "SELECT search_text FROM work_search_documents WHERE work_id=$1", workID).Scan(&indexed); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(indexed, "GALLERY") || !strings.Contains(indexed, "雾中森林") {
+		t.Fatalf("incomplete search document: %q", indexed)
+	}
+	if _, err := pool.Exec(ctx, "ALTER TABLE work_search_documents ADD CONSTRAINT test_index_reject CHECK (search_text NOT LIKE '%reject-index%')"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, err := pool.Exec(ctx, "ALTER TABLE work_search_documents DROP CONSTRAINT IF EXISTS test_index_reject")
+		if err != nil {
+			t.Error(err)
+		}
+	})
+	if err := repository.SaveInterpretation(ctx, workID, analysis.Interpretation{Content: "reject-index" + strings.Repeat("雾", 140)}); err == nil {
+		t.Fatal("index failure should fail the interpretation write")
+	}
+	var interpretation string
+	if err := pool.QueryRow(ctx, "SELECT content FROM work_interpretations WHERE work_id=$1", workID).Scan(&interpretation); err != nil {
+		t.Fatal(err)
+	}
+	if interpretation != validInterpretation {
+		t.Fatalf("index failure did not roll back interpretation: %q", interpretation)
 	}
 }
 

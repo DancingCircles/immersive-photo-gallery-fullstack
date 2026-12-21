@@ -6,6 +6,7 @@ on:
     paths:
       - 'frontend/**'
       - 'shared/catalog/**'
+      - 'workers/ai-search/**'
       - '.github/workflows/deploy-github-pages.yml'
   workflow_dispatch:
 
@@ -16,7 +17,7 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -38,6 +39,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Validate catalogue
+        run: node scripts/validate-catalog.mjs
+
       - name: Build static presentation
         run: npm run build
         env:
@@ -58,8 +62,45 @@ jobs:
         with:
           path: ./frontend/dist/client
 
-  deploy:
+  deploy-worker:
     needs: build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: workers/ai-search
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test search.test.mjs
+      - name: Deploy search Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID" || {
+            echo "::error::Configure the Cloudflare deployment secret and account variable"
+            exit 1
+          }
+          npx --yes wrangler@4.131.1 deploy --var "RELEASE_SHA:$GITHUB_SHA"
+      - name: Verify search release
+        env:
+          SEARCH_URL: ${{ vars.GALLERY_SEARCH_URL }}
+        run: |
+          for attempt in {1..12}; do
+            if curl --silent --show-error --fail --max-time 10 --request OPTIONS \
+              --header 'Origin: https://dancingcircles.github.io' --dump-header - \
+              --output /dev/null "$SEARCH_URL" | tr -d '\r' | grep -Fxi "x-gallery-release: $GITHUB_SHA"; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::The deployed search Worker did not report the expected release"
+          exit 1
+
+  deploy:
+    needs: deploy-worker
     runs-on: ubuntu-latest
     environment:
       name: github-pages

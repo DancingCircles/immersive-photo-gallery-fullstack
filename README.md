@@ -49,9 +49,9 @@ pwsh -File scripts/smoke.ps1
 | [内容接口文档](frontend/docs/api/content-api.md) | 前后端约定的请求路径、字段和响应格式 |
 | [Pages 工作流](.github/workflows/deploy-github-pages.yml) | 从前端目录构建并发布静态演示 |
 
-**线上演示**使用固定的作品快照。推送到 `main` 的改动涉及 `frontend/`、`shared/catalog/` 或 Pages 工作流时，GitHub Actions 会重新发布。只改后端不会触发画廊构建。
+**线上演示**使用固定的作品快照。推送相关改动到 main 后，GitHub Actions 校验图库、构建 Pages 制品、部署并核对同一提交的搜索 Worker，再发布 Pages。新增作品时先从 Go 后端导出已发布快照，再审核并提交目录与图片，步骤见[后端说明](backend/README.md)。
 
-**实时内容**需要独立部署 Go API 和后台任务。后端可按关键词、标签和图像解读检索作品，也支持可选的多模态向量检索。配置方法见[后端说明](backend/README.md)。请将密钥和数据库连接信息保存在部署环境中。
+**实时内容**需要独立部署 Go API 和后台任务。后端可按关键词、标签和图像解读检索作品。配置方法见[后端说明](backend/README.md)。请将密钥和数据库连接信息保存在部署环境中。
 
 ## 授权与署名
 

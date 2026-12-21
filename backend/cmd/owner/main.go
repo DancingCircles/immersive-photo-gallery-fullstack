@@ -46,6 +46,8 @@ func run(ctx context.Context, args []string, output io.Writer) error {
 	repository := postgres.NewIngestionRepository(pool)
 
 	switch args[0] {
+	case "catalog":
+		return exportCatalog(ctx, cfg, pool, args[1:], output)
 	case "source":
 		if len(args) > 1 && args[1] == "daily" {
 			return runDailySource(ctx, cfg, repository, args[2:], output)
@@ -286,6 +288,7 @@ func printUsage(output io.Writer) {
 	fprintln(output, "owner source sync --query <term> [--limit 10] [--continue <token>]")
 	fprintln(output, "owner source daily run [--date YYYY-MM-DD]")
 	fprintln(output, "owner jobs retry --id <uuid>")
+	fprintln(output, "owner catalog export --output <new-directory>")
 	fprintln(output, "owner works publish|unpublish --id <public-id>")
 	fprintln(output, "owner works curate [--limit 100] [--apply]")
 	fprintln(output, "owner rejections inspect [--limit 20]")

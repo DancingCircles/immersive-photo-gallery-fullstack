@@ -4,7 +4,6 @@ package search
 import (
 	"strings"
 	"unicode"
-	"unicode/utf8"
 )
 
 var synonymGroups = [][]string{
@@ -78,20 +77,6 @@ func Plan(value string) QueryPlan {
 // only small, domain-specific synonym expansions. It never calls an AI model.
 func Normalize(value string) string {
 	return strings.Join(Plan(value).Terms, " ")
-}
-
-// ShouldPreferSemantic identifies descriptive searches where preserving the
-// relationship between several words matters more than matching one broad
-// label. Short, direct requests such as “沙漠” remain keyword-first.
-func ShouldPreferSemantic(value string) bool {
-	original := strings.TrimSpace(strings.ToLower(strings.Map(normalizeRune, value)))
-	if original == "" {
-		return false
-	}
-	if len(strings.Fields(original)) >= 3 {
-		return true
-	}
-	return utf8.RuneCountInString(strings.ReplaceAll(original, " ", "")) >= 7
 }
 
 func normalizeRune(value rune) rune {

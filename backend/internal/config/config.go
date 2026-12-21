@@ -25,7 +25,6 @@ type Config struct {
 	LogLevel          string
 	Ingestion         IngestionConfig
 	Enrichment        EnrichmentConfig
-	Search            SearchConfig
 	Daily             DailyConfig
 }
 
@@ -36,16 +35,6 @@ type EnrichmentConfig struct {
 	DeepSeekAPIKey      string
 	DeepSeekVisionModel string
 	DeepSeekTimeout     time.Duration
-}
-
-// SearchConfig controls the optional multimodal embedding provider.
-// Lexical search remains enabled when embeddings are not configured.
-type SearchConfig struct {
-	EmbeddingEnabled bool
-	EmbeddingBaseURL string
-	EmbeddingAPIKey  string
-	EmbeddingModel   string
-	EmbeddingTimeout time.Duration
 }
 
 // IngestionConfig contains the object-storage settings used only by the worker.
@@ -98,11 +87,6 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	search, err := loadSearch()
-	if err != nil {
-		return Config{}, err
-	}
-
 	return Config{
 		HTTPAddr:          valueOrDefault("HTTP_ADDR", defaultHTTPAddr),
 		DatabaseURL:       databaseURL,
@@ -111,31 +95,8 @@ func Load() (Config, error) {
 		LogLevel:          logLevel,
 		Ingestion:         ingestion,
 		Enrichment:        enrichment,
-		Search:            search,
 		Daily:             daily,
 	}, nil
-}
-
-func loadSearch() (SearchConfig, error) {
-	enabled, err := strconv.ParseBool(valueOrDefault("SEARCH_EMBEDDING_ENABLED", "false"))
-	if err != nil {
-		return SearchConfig{}, fmt.Errorf("config: SEARCH_EMBEDDING_ENABLED must be true or false")
-	}
-	timeout, err := duration("SEARCH_EMBEDDING_TIMEOUT", 5*time.Second)
-	if err != nil {
-		return SearchConfig{}, err
-	}
-	config := SearchConfig{
-		EmbeddingEnabled: enabled,
-		EmbeddingBaseURL: strings.TrimSpace(os.Getenv("SEARCH_EMBEDDING_BASE_URL")),
-		EmbeddingAPIKey:  strings.TrimSpace(os.Getenv("SEARCH_EMBEDDING_API_KEY")),
-		EmbeddingModel:   strings.TrimSpace(os.Getenv("SEARCH_EMBEDDING_MODEL")),
-		EmbeddingTimeout: timeout,
-	}
-	if config.EmbeddingEnabled && (config.EmbeddingBaseURL == "" || config.EmbeddingModel == "") {
-		return SearchConfig{}, fmt.Errorf("config: SEARCH_EMBEDDING_BASE_URL and SEARCH_EMBEDDING_MODEL are required when SEARCH_EMBEDDING_ENABLED is true")
-	}
-	return config, nil
 }
 
 func loadDaily() (DailyConfig, error) {
